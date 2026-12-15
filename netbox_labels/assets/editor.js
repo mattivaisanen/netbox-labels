@@ -1149,6 +1149,9 @@
 
   /* ---- Start ---------------------------------------------------------- */
 
+  // For pages that build an editor themselves.
+  window.NetBoxLabelEditor = Editor;
+
   document.addEventListener('DOMContentLoaded', function () {
     var root = document.getElementById('nbl-editor');
     var config = document.getElementById('nbl-editor-config');
