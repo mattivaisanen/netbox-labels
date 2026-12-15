@@ -1,0 +1,17 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+First test build.
+
+- Label templates with a size in millimetres and the object types they
+  are for, edited in a visual editor: texts with fields, QR code, logo,
+  lines and boxes; snapping, alignment, spacing, undo and redo; a live
+  preview with any object.
+- Label logos, stored in the database.
+- Print page sized to the label, one label per page, with copies.
+- Print label button on object pages and Print labels above object lists.
+- Short QR links (no scheme, `www.` or trailing slash).
+- Four starting templates: 2:1 with QR code, 4:1 strip with QR code, 4:1
+  text only, 1:1 with QR code.
+- REST API for templates and logos.

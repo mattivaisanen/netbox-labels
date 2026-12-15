@@ -1,0 +1,81 @@
+{% load i18n %}{% load static %}{% load netbox_labels %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if template %}{{ template.name }} · {% endif %}{% trans "Print labels" %}</title>
+  <link rel="icon" type="image/png" href="{% static 'netbox.ico' %}">
+  <link rel="stylesheet" href="{% label_asset 'print.css' %}">
+  {% if template %}
+    {# Each label is one printed page of exactly the label's size. #}
+    <style>@page { size: {{ template.width|floatformat:"-2" }}mm {{ template.height|floatformat:"-2" }}mm; margin: 0; }</style>
+  {% endif %}
+</head>
+<body>
+  <header class="toolbar">
+    <div class="title">
+      <strong>{% trans "Print labels" %}</strong>
+      <span class="muted">
+        {% blocktrans trimmed count counter=objects|length %}
+          {{ counter }} {{ model_name }}
+        {% plural %}
+          {{ counter }} {{ model_name }}
+        {% endblocktrans %}
+      </span>
+    </div>
+    <form method="get" class="controls">
+      <input type="hidden" name="object_type" value="{{ object_type_label }}">
+      {% for pk in pks %}<input type="hidden" name="pk" value="{{ pk }}">{% endfor %}
+      <label>{% trans "Template" %}
+        <select name="template" onchange="this.form.submit()">
+          {% for item in templates %}
+            <option value="{{ item.pk }}"{% if item.pk == template.pk %} selected{% endif %}>{{ item.name }} ({{ item.width|floatformat:"-2" }} × {{ item.height|floatformat:"-2" }} mm)</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>{% trans "Copies" %}
+        <input type="number" name="copies" min="1" max="50" value="{{ copies }}" onchange="this.form.submit()">
+      </label>
+    </form>
+    <div class="actions">
+      {% if return_url %}<a class="button" href="{{ return_url }}">{% trans "Back" %}</a>{% endif %}
+      {% if template %}<a class="button" href="{% url 'plugins:netbox_labels:labeltemplate_edit' template.pk %}">{% trans "Edit template" %}</a>{% endif %}
+      <button type="button" class="button primary" onclick="window.print()" {% if not labels %}disabled{% endif %}>{% trans "Print" %}</button>
+    </div>
+  </header>
+
+  <main id="labels">
+    {% if not template %}
+      <p class="empty">{% blocktrans with type=object_type %}No label template is set up for {{ type }} objects yet. Add one under Plugins → Label Templates and tick this object type.{% endblocktrans %}</p>
+    {% elif not labels %}
+      <p class="empty">{% trans "No objects picked, or none you may view." %}</p>
+    {% endif %}
+  </main>
+  <p class="hint">{% trans "In the print dialog, pick the label printer, set margins to none and scale to 100 %. Each label prints on its own page." %}</p>
+
+  {{ template_data|json_script:"nbl-template" }}
+  {{ labels|json_script:"nbl-labels" }}
+  <script src="{% label_asset 'qrcode.js' %}"></script>
+  <script src="{% label_asset 'label.js' %}"></script>
+  <script>
+    (function () {
+      var template = JSON.parse(document.getElementById('nbl-template').textContent);
+      var labels = JSON.parse(document.getElementById('nbl-labels').textContent);
+      var copies = {{ copies }};
+      if (!template) { return; }
+      var main = document.getElementById('labels');
+      labels.forEach(function (label) {
+        for (var copy = 0; copy < copies; copy++) {
+          var page = document.createElement('div');
+          page.className = 'page';
+          page.style.width = template.width + 'mm';
+          page.style.height = template.height + 'mm';
+          page.title = label.display;
+          page.appendChild(NetBoxLabel.render(template, label));
+          main.appendChild(page);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

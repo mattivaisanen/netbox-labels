@@ -1,0 +1,35 @@
+{% extends 'generic/object.html' %}
+{% load helpers %}
+{% load plugins %}
+{% load i18n %}
+
+{% block content %}
+<div class="row mb-3">
+  <div class="col col-md-6">
+    <div class="card">
+      <h2 class="card-header">{% trans "Label Logo" %}</h2>
+      <table class="table table-hover attr-table">
+        <tr><th scope="row">{% trans "Name" %}</th><td>{{ object.name }}</td></tr>
+        <tr><th scope="row">{% trans "Description" %}</th><td>{{ object.description|placeholder }}</td></tr>
+        <tr>
+          <th scope="row">{% trans "Templates" %}</th>
+          <td><a href="{% url 'plugins:netbox_labels:labeltemplate_list' %}?logo_id={{ object.pk }}">{{ object.templates.count }}</a></td>
+        </tr>
+      </table>
+    </div>
+    {% include 'inc/panels/tags.html' %}
+    {% plugin_left_page object %}
+  </div>
+  <div class="col col-md-6">
+    <div class="card">
+      <h2 class="card-header">{% trans "Image" %}</h2>
+      <div class="card-body text-center" style="background: #fff;">
+        <img src="{{ object.image }}" alt="{{ object.name }}" style="max-width: 100%; max-height: 12rem;">
+      </div>
+    </div>
+    {% include 'inc/panels/custom_fields.html' %}
+    {% plugin_right_page object %}
+  </div>
+</div>
+{% plugin_full_width_page object %}
+{% endblock %}

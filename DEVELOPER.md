@@ -1,0 +1,66 @@
+# Developer guide
+
+How the plugin is put together. Read this before changing how labels are
+drawn or what a layout may contain.
+
+## Ground rules
+
+- **NetBox 4.7+ only**, through documented plugin extension points:
+  generic views, `register_model_view`, `PluginTemplateExtension`. No
+  monkey-patching.
+- **No extra packages.** QR codes are drawn in the browser by the vendored
+  `assets/qrcode.js`.
+- **One renderer.** `assets/label.js` draws every label: in the editor, on
+  the template page and on the print page. The server only fills in field
+  values and the QR text. What the editor shows is what prints.
+
+## Module map
+
+| Module | Responsibility |
+|---|---|
+| `models.py` | `LabelTemplate` (size, object types, logo, layout) and `LabelLogo` (image as a `data:` URI). |
+| `layout.py` | The layout format: element types and their defaults, `clean()` (validation and defaults, used by the model and the API), helpers. |
+| `placeholders.py` | `{field}` resolution (fields and relations only, never methods, private or secret-looking names), the empty-text rule, the QR text and its shortening, field suggestions for the editor. |
+| `views.py` | Standard views, the print page, and two JSON endpoints for the editor: preview data and object search. |
+| `template_content.py` | Print label (object pages) and Print labels (object lists). |
+| `assets.py` | Serves `assets/` without `collectstatic`. |
+| `assets/label.js` | Label renderer: layout + data to SVG in millimetres. Text fitting measures with a canvas in the same font. |
+| `assets/editor.js` | The visual editor. Holds the layout in memory, writes it to the form's hidden fields on every change. |
+| `forms.py`, `filtersets.py`, `tables.py`, `urls.py`, `navigation.py`, `search.py`, `api/` | Standard NetBox UI and REST API. |
+
+## Layout format
+
+See the docstring of `layout.py`. Rules worth knowing:
+
+- Units are millimetres, font sizes points. The SVG's `viewBox` is the
+  label in mm and its `width`/`height` are set in `mm`, so browsers print
+  it at true size.
+- New element keys need a default in `layout.TYPES` and in `DEFAULTS` in
+  `editor.js`, and drawing code in `label.js`. Old layouts get the default
+  through `clean()`.
+- `clean()` never rejects geometry: values are clamped, and elements
+  entirely outside the label are dropped.
+
+## Text fitting
+
+`label.js` shrinks a text in quarter points from its size until every line
+fits the box width and all lines fit its height, wrapping again at each
+size when wrapping is on. Widths are measured with `CanvasRenderingContext2D`
+at 100 px and scaled, using the same font stack as the SVG.
+
+## QR text
+
+`placeholders.qr_text()` is `netbox_url` (or the request's address) plus
+the object's `get_absolute_url()`, then `shorten()`. NetBox's
+`CommonMiddleware` redirects a GET without the trailing slash, so it can be
+dropped.
+
+## Tests
+
+```bash
+cd /opt/netbox/netbox
+python manage.py test netbox_labels --keepdb
+```
+
+The GitHub workflow runs them on pull requests against the oldest
+supported NetBox release only, to keep Actions minutes low.

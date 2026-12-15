@@ -1,0 +1,142 @@
+/* The visual label editor. Colours come from NetBox's theme (light and dark). */
+
+#nbl-editor {
+  --nbl-accent: #e8590c;          /* snap guides */
+  --nbl-select: var(--tblr-primary, #1f6feb);
+  outline: none;
+}
+/* NetBox keeps edit forms 800 px wide; the editor needs more room, so it
+   reaches out to both sides of the form, centred on it. */
+.nbl-wide {
+  --nbl-w: max(100%, min(1400px, calc(100vw - 340px)));
+  width: var(--nbl-w);
+  margin-left: calc((100% - var(--nbl-w)) / 2);
+}
+
+/* Toolbar */
+.nbl-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem;
+  padding: .5rem .75rem; border: 1px solid var(--tblr-border-color);
+  border-radius: var(--tblr-border-radius) var(--tblr-border-radius) 0 0;
+  background: var(--tblr-bg-surface);
+}
+.nbl-group { display: flex; align-items: center; gap: .25rem; }
+.nbl-group + .nbl-group { padding-left: 1rem; border-left: 1px solid var(--tblr-border-color); }
+.nbl-group.ms-auto { border-left: 0; }
+.nbl-group-label {
+  font-size: .7rem; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--tblr-secondary); margin-right: .25rem;
+}
+.nbl-btn { padding: .2rem .4rem; }
+.nbl-btn .mdi { font-size: 1.1rem; line-height: 1; }
+.nbl-btn-text { margin-left: .25rem; }
+.nbl-btn.active, .nbl-toggle.active { background: var(--tblr-primary-lt, rgba(31,111,235,.12)); color: var(--nbl-select); }
+.nbl-num { width: 4.6rem; }
+.nbl-stock { width: 7.5rem; }
+.nbl-times, .nbl-unit { color: var(--tblr-secondary); font-size: .85rem; }
+.nbl-zoom-label { min-width: 3rem; text-align: center; font-size: .8rem; color: var(--tblr-secondary); }
+
+/* Canvas and side panel */
+.nbl-body { display: flex; gap: 1rem; align-items: flex-start; }
+.nbl-main { flex: 1 1 auto; min-width: 0; }
+.nbl-side { flex: 0 0 320px; padding-top: 1rem; }
+@media (max-width: 1100px) {
+  .nbl-body { flex-direction: column; }
+  .nbl-side { flex-basis: auto; width: 100%; }
+}
+
+.nbl-canvas {
+  position: relative; overflow: auto; min-height: 320px; padding: 2.5rem 2rem 2.5rem 2.75rem;
+  border: 1px solid var(--tblr-border-color); border-top: 0;
+  border-radius: 0 0 var(--tblr-border-radius) var(--tblr-border-radius);
+  /* A subtle dot grid as the "desk" the label lies on. */
+  background-color: var(--tblr-bg-surface-secondary, #f1f3f5);
+  background-image: radial-gradient(rgba(127,127,127,.22) 1px, transparent 1px);
+  background-size: 16px 16px;
+  user-select: none; touch-action: none;
+}
+.nbl-canvas-inner { position: relative; display: inline-block; margin: 0 auto; }
+.nbl-stage {
+  position: relative; background: #fff; cursor: default;
+  box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 8px 24px rgba(0,0,0,.12);
+  border-radius: 2px;
+}
+.nbl-stage.nbl-grid {
+  background-image:
+    linear-gradient(to right, rgba(31,111,235,.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(31,111,235,.09) 1px, transparent 1px);
+}
+.nbl-svg, .nbl-overlay { position: absolute; inset: 0; }
+.nbl-svg svg { display: block; }
+.nbl-stage.nbl-grid .nbl-svg { opacity: .92; }
+
+.nbl-ruler { position: absolute; pointer-events: none; }
+.nbl-ruler-top { left: 0; top: -22px; }
+.nbl-ruler-left { left: -22px; top: 0; }
+
+/* Element boxes, handles and guides */
+.nbl-box { position: absolute; cursor: move; border: 1px solid transparent; }
+.nbl-box:hover { border-color: rgba(31,111,235,.45); }
+.nbl-box.selected { border: 1.5px solid var(--nbl-select); box-shadow: 0 0 0 3px rgba(31,111,235,.12); }
+.nbl-handle {
+  position: absolute; width: 9px; height: 9px; background: #fff;
+  border: 1.5px solid var(--nbl-select); border-radius: 2px; margin: -5px 0 0 -5px;
+}
+.nbl-handle-nw { left: 0; top: 0; cursor: nwse-resize; }
+.nbl-handle-n  { left: 50%; top: 0; cursor: ns-resize; }
+.nbl-handle-ne { left: 100%; top: 0; cursor: nesw-resize; }
+.nbl-handle-e  { left: 100%; top: 50%; cursor: ew-resize; }
+.nbl-handle-se { left: 100%; top: 100%; cursor: nwse-resize; }
+.nbl-handle-s  { left: 50%; top: 100%; cursor: ns-resize; }
+.nbl-handle-sw { left: 0; top: 100%; cursor: nesw-resize; }
+.nbl-handle-w  { left: 0; top: 50%; cursor: ew-resize; }
+.nbl-dims {
+  position: absolute; left: 50%; top: 100%; transform: translate(-50%, 9px); white-space: nowrap;
+  font-size: .68rem; padding: 0 .35rem; border-radius: 3px; color: #fff; background: var(--nbl-select);
+  pointer-events: none;
+}
+.nbl-margin { position: absolute; border: 1px dashed rgba(127,127,127,.45); pointer-events: none; }
+.nbl-guide { position: absolute; pointer-events: none; background: var(--nbl-accent); z-index: 5; }
+.nbl-guide-x { top: -2000px; bottom: -2000px; width: 1px; margin-left: -.5px; }
+.nbl-guide-y { left: -2000px; right: -2000px; height: 1px; margin-top: -.5px; }
+.nbl-overlay { overflow: visible; }
+.nbl-stage { overflow: visible; }
+.nbl-canvas-inner { overflow: visible; }
+.nbl-marquee { position: absolute; border: 1px solid var(--nbl-select); background: rgba(31,111,235,.08); pointer-events: none; }
+
+.nbl-size-note { font-size: .8rem; color: var(--tblr-secondary); margin: .4rem .25rem 0; }
+
+/* Preview bar */
+.nbl-previewbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .6rem; }
+.nbl-preview-type select { min-width: 10rem; }
+.nbl-preview-search { position: relative; flex: 0 1 18rem; }
+.nbl-results { max-height: 18rem; overflow: auto; width: 100%; }
+.nbl-preview-name { font-size: .85rem; }
+
+/* Properties */
+.nbl-props { padding: .75rem 1rem 1rem; }
+.nbl-prop-title { font-weight: 600; margin-bottom: .5rem; }
+.nbl-prop .form-label { font-size: .72rem; margin-bottom: .1rem; color: var(--tblr-secondary); }
+.nbl-prop-wide { margin-top: .6rem; }
+.nbl-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; }
+.nbl-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-top: .6rem; }
+.nbl-buttons { display: flex; flex-wrap: wrap; gap: .35rem; }
+.nbl-buttons .btn { padding: .15rem .4rem; }
+.nbl-buttons .btn.active { background: var(--nbl-select); color: #fff; border-color: var(--nbl-select); }
+.nbl-checks { display: flex; gap: 1rem; margin-top: .6rem; }
+.nbl-prop-actions { display: flex; gap: .4rem; margin-top: .9rem; }
+
+/* Element list */
+.nbl-layers { max-height: 22rem; overflow: auto; }
+.nbl-layer { display: flex; align-items: center; gap: .5rem; padding: .35rem .75rem; cursor: pointer; }
+.nbl-layer-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; }
+.nbl-layer-actions { display: none; }
+.nbl-layer:hover .nbl-layer-actions, .nbl-layer.active .nbl-layer-actions { display: inline-flex; }
+.nbl-layer-actions .nbl-btn { padding: 0 .2rem; }
+.nbl-layer-actions .mdi { font-size: .95rem; }
+
+/* Template page and print buttons: a label preview on a card */
+.nbl-preview-card { display: flex; justify-content: center; align-items: center; padding: 1.5rem; min-height: 8rem;
+  background-color: var(--tblr-bg-surface-secondary, #f1f3f5); }
+.nbl-preview-card svg { max-width: 100%; height: auto; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 6px 18px rgba(0,0,0,.1); }
+.nbl-thumb svg { width: 100%; height: auto; box-shadow: 0 1px 3px rgba(0,0,0,.18); }

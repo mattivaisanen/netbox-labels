@@ -1,0 +1,108 @@
+"""
+Label templates and the logos they print.
+
+Both are NetBoxModels: change log, tags, custom fields, REST API and Event
+Rules come with that. A logo is stored in the database as a data: URI, not
+as an uploaded file, so it needs no media folder, travels with a database
+backup and shows up the same on every NetBox server.
+"""
+import math
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
+
+from netbox.models import NetBoxModel
+
+from . import layout as layout_module
+
+# Label sizes the editor and form accept, in millimetres.
+MIN_SIZE, MAX_SIZE = Decimal('5'), Decimal('500')
+
+
+class LabelLogo(NetBoxModel):
+    name = models.CharField(verbose_name=_('name'), max_length=100, unique=True)
+    description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
+    # "data:image/png;base64,..." (PNG, JPEG, WebP or SVG). Set by the form
+    # from an uploaded file; see forms.LabelLogoForm.
+    image = models.TextField(verbose_name=_('image'))
+
+    class Meta:
+        ordering = ('name',)
+        verbose_name = _('label logo')
+        verbose_name_plural = _('label logos')
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse('plugins:netbox_labels:labellogo', args=[self.pk])
+
+    def clean(self):
+        super().clean()
+        if not self.image.startswith('data:image/'):
+            raise ValidationError({'image': _('The image must be a data:image/ URI.')})
+
+
+class LabelTemplate(NetBoxModel):
+    name = models.CharField(verbose_name=_('name'), max_length=100, unique=True)
+    description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
+    # The kinds of objects the template prints labels for. The Print label
+    # button on an object's page offers the templates for its type.
+    object_types = models.ManyToManyField(
+        to='core.ObjectType', related_name='+', blank=True, verbose_name=_('object types'),
+        help_text=_('The kinds of objects this template prints labels for.'),
+    )
+    width = models.DecimalField(
+        verbose_name=_('width (mm)'), max_digits=6, decimal_places=2, default=Decimal('50'),
+        validators=[MinValueValidator(MIN_SIZE), MaxValueValidator(MAX_SIZE)],
+    )
+    height = models.DecimalField(
+        verbose_name=_('height (mm)'), max_digits=6, decimal_places=2, default=Decimal('25'),
+        validators=[MinValueValidator(MIN_SIZE), MaxValueValidator(MAX_SIZE)],
+    )
+    logo = models.ForeignKey(
+        to=LabelLogo, on_delete=models.SET_NULL, related_name='templates', blank=True, null=True,
+        verbose_name=_('logo'), help_text=_('Printed in the logo element of the layout.'),
+    )
+    # See layout.py.
+    layout = models.JSONField(verbose_name=_('layout'), default=layout_module.empty)
+    comments = models.TextField(verbose_name=_('comments'), blank=True)
+
+    class Meta:
+        ordering = ('name',)
+        verbose_name = _('label template')
+        verbose_name_plural = _('label templates')
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse('plugins:netbox_labels:labeltemplate', args=[self.pk])
+
+    def clean(self):
+        super().clean()
+        if self.width and self.height:
+            self.layout = layout_module.clean(self.layout, self.width, self.height)
+
+    @property
+    def ratio(self):
+        """The shape as a ratio of whole numbers, like "2:1", or "" when it has none that short."""
+        if not self.width or not self.height:
+            return ''
+        # Work in tenths of a millimetre so 62 x 29.5 still reduces.
+        wide, high = int(self.width * 10), int(self.height * 10)
+        divisor = math.gcd(wide, high)
+        wide, high = wide // divisor, high // divisor
+        return f'{wide}:{high}' if max(wide, high) <= 20 else ''
+
+    @property
+    def has_qr(self):
+        return layout_module.has_qr(self.layout)
+
+    @property
+    def element_count(self):
+        return len((self.layout or {}).get('elements', []))

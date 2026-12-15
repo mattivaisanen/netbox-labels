@@ -1,0 +1,169 @@
+"""
+Fills in the {placeholders} of label texts, and builds the QR code text.
+
+A placeholder names a field of the object, and can follow relations with
+dots: {name}, {serial}, {site.name}, {device_type.manufacturer},
+{rack.location.name}. A few names are not fields:
+
+    {object}       the object as NetBox shows it (its display name)
+    {type}         the object type, e.g. "Device"
+    {id}           the object's ID
+    {url}          the address in the QR code
+    {cf.<name>}    a custom field
+    {tags}         the object's tags, comma separated
+
+Only model fields are followed, never methods or private attributes, so a
+template can't reach anything the object's page wouldn't show. A
+placeholder that names nothing prints as empty text.
+"""
+import re
+
+from django.core.exceptions import FieldDoesNotExist
+from django.db import models
+
+from netbox.plugins import get_plugin_config
+
+PLACEHOLDER = re.compile(r'\{([A-Za-z0-9_.]+)\}')
+
+# Relations followed at most this deep: {rack.location.site.region.name}.
+MAX_DEPTH = 5
+
+# Fields never printed, whatever the object: hashes, keys and the like.
+SECRET = re.compile(r'password|secret|token|key|hash', re.IGNORECASE)
+
+
+def setting(name):
+    return get_plugin_config('netbox_labels', name)
+
+
+def qr_text(obj, request=None):
+    """
+    The text of the object's QR code: the address of its page in NetBox,
+    as short as the settings allow. "https://www.netbox.example.com/dcim/devices/7/"
+    becomes "netbox.example.com/dcim/devices/7".
+    """
+    base = (setting('netbox_url') or '').strip()
+    if not base and request is not None:
+        base = request.build_absolute_uri('/')
+    address = base.rstrip('/') + obj.get_absolute_url()
+    return shorten(address)
+
+
+def shorten(address):
+    """Drops the parts of an address a browser fills in by itself."""
+    if setting('qr_strip_scheme'):
+        address = re.sub(r'^https?://', '', address, flags=re.IGNORECASE)
+    if setting('qr_strip_www'):
+        address = re.sub(r'^((?:https?://)?)www\.', r'\1', address, flags=re.IGNORECASE)
+    if setting('qr_strip_trailing_slash') and address.endswith('/') and address.count('/') > 1:
+        address = address.rstrip('/')
+    return address
+
+
+def _text(value):
+    """A field value as label text."""
+    if value is None:
+        return ''
+    if isinstance(value, bool):
+        return 'Yes' if value else 'No'
+    if isinstance(value, (list, tuple)):
+        return ', '.join(_text(item) for item in value)
+    return str(value)
+
+
+def _field_value(obj, name):
+    """
+    The value of the model field `name` on `obj`: a related object for a
+    foreign key, a comma separated list for a many-to-many field, the label
+    of a choice. None when `name` is not a field.
+    """
+    try:
+        field = obj._meta.get_field(name)
+    except (FieldDoesNotExist, AttributeError):
+        return None
+    if field.many_to_many or field.one_to_many:
+        manager = getattr(obj, field.get_accessor_name() if field.auto_created else name, None)
+        if manager is None:
+            return None
+        return ', '.join(str(item) for item in manager.all()[:20])
+    if getattr(field, 'choices', None):
+        display = getattr(obj, f'get_{name}_display', None)
+        if display is not None:
+            return display()
+    # GenericForeignKey and other virtual fields have no attname but can be read.
+    return getattr(obj, field.name, None)
+
+
+def resolve_path(obj, path, request=None):
+    """The text of one placeholder, e.g. "site.name", for `obj`."""
+    parts = path.split('.')
+    if len(parts) > MAX_DEPTH + 1 or any(not part or part.startswith('_') or SECRET.search(part) for part in parts):
+        return ''
+
+    head = parts[0]
+    if head == 'object' and len(parts) == 1:
+        return str(obj)
+    if head == 'type' and len(parts) == 1:
+        return str(obj._meta.verbose_name).capitalize()
+    if head in ('id', 'pk') and len(parts) == 1:
+        return str(obj.pk)
+    if head == 'url' and len(parts) == 1:
+        return qr_text(obj, request)
+    if head == 'cf':
+        if len(parts) != 2:
+            return ''
+        return _text((getattr(obj, 'custom_field_data', None) or {}).get(parts[1]))
+
+    value = obj
+    for part in parts:
+        if not isinstance(value, models.Model):
+            return ''
+        value = _field_value(value, part)
+        if value is None:
+            return ''
+    return _text(value)
+
+
+def resolve(text, obj, request=None):
+    """
+    `text` with each {placeholder} filled in for `obj`. A text with
+    placeholders that all come out empty is empty as a whole, so "S/N {serial}"
+    prints nothing for an object without a serial number.
+    """
+    values = []
+
+    def fill(match):
+        value = resolve_path(obj, match.group(1), request)
+        values.append(value)
+        return value
+
+    result = PLACEHOLDER.sub(fill, text)
+    if values and not any(value.strip() for value in values):
+        return ''
+    return result
+
+
+def resolve_many(texts, obj, request=None):
+    """{text: filled in text} for each of `texts`, as the renderer takes it."""
+    return {text: resolve(text, obj, request) for text in set(texts)}
+
+
+def suggestions(model):
+    """
+    Placeholders offered in the editor for a model: its plain fields and the
+    names of related objects, most useful first.
+    """
+    preferred = [
+        'name', 'label', 'description', 'serial', 'asset_tag', 'site', 'location', 'rack', 'position', 'role',
+        'device_type', 'device_type.manufacturer', 'platform', 'tenant', 'status', 'primary_ip', 'cid', 'provider',
+    ]
+    names = []
+    for field in model._meta.get_fields():
+        if field.auto_created or field.name.startswith('_') or field.name in ('custom_field_data', 'id'):
+            continue
+        if field.many_to_many or field.one_to_many:
+            continue
+        names.append(field.name)
+    ordered = [name for name in preferred if name.split('.')[0] in names]
+    ordered += sorted(name for name in names if name not in ordered and name not in ('created', 'last_updated'))
+    return ['object', 'type', 'id', 'url'] + ordered + ['tags']

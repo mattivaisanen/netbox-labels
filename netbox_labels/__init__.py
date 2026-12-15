@@ -1,0 +1,49 @@
+"""
+NetBox plugin for designing and printing labels for NetBox objects: device
+and asset tags with a QR code that opens the object in NetBox, and plain
+text labels for patch panels, switches and anything else. See README.md
+and docs/.
+"""
+from netbox.plugins import PluginConfig
+
+
+class NetBoxLabelsConfig(PluginConfig):
+    name = 'netbox_labels'
+    verbose_name = 'Labels'
+    description = (
+        'Design label templates in a visual editor and print labels, with or without QR codes, '
+        'for any NetBox object.'
+    )
+    version = '0.1.0'
+    author = 'Matti'
+    base_url = 'labels'
+    # The oldest NetBox release the tests run on.
+    min_version = '4.7.0'
+
+    default_settings = {
+        # NetBox's address as people reach it (e.g. 'https://netbox.example.com').
+        # The QR code is built from it. Empty: the address of the request that
+        # opens the print page.
+        'netbox_url': '',
+        # Shorter QR codes. A shorter text gives a smaller QR code with
+        # bigger dots, which scans more reliably on a small label. Phone
+        # cameras still open "netbox.example.com/dcim/devices/7" as a link.
+        'qr_strip_scheme': True,         # drop https:// and http://
+        'qr_strip_www': True,            # drop a leading www.
+        'qr_strip_trailing_slash': True,  # NetBox redirects /devices/7 to /devices/7/
+        # QR error correction: L (7 %), M (15 %), Q (25 %) or H (30 %). L
+        # gives the smallest code; pick M or higher for labels that get
+        # scratched or dirty.
+        'qr_error_correction': 'L',
+        # Object types (app_label.model) whose pages and lists get the Print
+        # label button. Empty: every object type some template is for.
+        'button_models': [],
+        # The largest logo file accepted, in kilobytes.
+        'max_logo_kb': 512,
+    }
+
+    template_extensions = 'template_content.template_extensions'
+    menu_items = 'navigation.menu_items'
+
+
+config = NetBoxLabelsConfig

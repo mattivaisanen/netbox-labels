@@ -1,0 +1,34 @@
+{% load i18n %}
+{# Print labels above an object list: a label for each ticked row. #}
+<div class="dropdown">
+  <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+          title="{% trans 'Print a label for each selected row' %}">
+    <i class="mdi mdi-label-multiple-outline" aria-hidden="true"></i> {% trans "Print labels" %}
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    {% for template, url in choices %}
+      <li><a class="dropdown-item nbl-print-selected" href="{{ url }}">{{ template.name }}</a></li>
+    {% endfor %}
+    <li><hr class="dropdown-divider"></li>
+    <li><span class="dropdown-item-text small text-secondary">{% trans "Tick rows in the table first." %}</span></li>
+  </ul>
+</div>
+<script>
+  document.querySelectorAll('.nbl-print-selected').forEach(function (link) {
+    link.addEventListener('click', function (event) {
+      event.preventDefault();
+      var ticked = document.querySelectorAll('input[name="pk"]:checked');
+      if (!ticked.length) {
+        // Nothing ticked: point at the hint instead of opening an empty page.
+        var hint = this.closest('.dropdown-menu').querySelector('.dropdown-item-text');
+        hint.classList.remove('text-secondary');
+        hint.classList.add('text-danger');
+        event.stopPropagation();
+        return;
+      }
+      var url = this.getAttribute('href');
+      ticked.forEach(function (box) { url += '&pk=' + encodeURIComponent(box.value); });
+      window.open(url, '_blank');
+    });
+  });
+</script>
