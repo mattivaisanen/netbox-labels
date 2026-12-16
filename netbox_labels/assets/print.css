@@ -1,37 +1,21 @@
-/* The print page: a toolbar and the labels on screen, only the labels on paper. */
-* { box-sizing: border-box; }
-body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1d2733; background: #eef1f4; }
-
-.toolbar {
-  position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem;
-  padding: .75rem 1.25rem; background: #fff; border-bottom: 1px solid #dce1e7;
+/* The print page: labels on a card on screen, only the labels on paper. */
+.nbl-sheet {
+  display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-start;
+  background-color: var(--tblr-bg-surface-secondary);
 }
-.title { display: flex; flex-direction: column; }
-.muted { color: #667382; font-size: .85rem; }
-.controls { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
-.controls label { display: flex; gap: .4rem; align-items: center; color: #667382; font-size: .85rem; }
-.controls select, .controls input { font: inherit; padding: .3rem .5rem; border: 1px solid #ccd3db; border-radius: 4px; background: #fff; color: #1d2733; }
-.controls input[type=number] { width: 4.5rem; }
-.actions { margin-left: auto; display: flex; gap: .5rem; }
-.button {
-  font: inherit; padding: .4rem .9rem; border: 1px solid #ccd3db; border-radius: 4px; background: #fff;
-  color: #1d2733; text-decoration: none; cursor: pointer;
-}
-.button.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
-.button:disabled { opacity: .5; cursor: default; }
-
-#labels { display: flex; flex-wrap: wrap; gap: 1.25rem; padding: 1.5rem 1.25rem; align-items: flex-start; }
-.page { background: #fff; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 6px 18px rgba(0,0,0,.08); }
-.page svg { display: block; }
+.nbl-page { background: #fff; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 6px 18px rgba(0,0,0,.08); }
+.nbl-page svg { display: block; }
 /* Labels are small: on screen they are shown larger. Printing uses their true size. */
-@media screen { .page { zoom: 2.5; } }
-.empty { color: #667382; }
-.hint { color: #667382; font-size: .85rem; padding: 0 1.25rem 2rem; }
+@media screen { .nbl-page { zoom: 2.5; } }
 
 @media print {
-  body { background: none; }
-  .toolbar, .hint, .empty { display: none; }
-  #labels { display: block; padding: 0; }
-  .page { box-shadow: none; page-break-after: always; break-after: page; }
-  .page:last-child { page-break-after: auto; break-after: auto; }
+  /* NetBox already hides its menus; take away the rest of the page around the labels. */
+  .page-header, .page-tabs, .toast-container, .messages { display: none !important; }
+  .page-wrapper, .page-body, .container-fluid, .card, .card-body, .row, .col {
+    margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important;
+    background: none !important;
+  }
+  .nbl-sheet { display: block; }
+  .nbl-page { box-shadow: none; page-break-after: always; break-after: page; }
+  .nbl-page:last-child { page-break-after: auto; break-after: auto; }
 }

@@ -1,6 +1,6 @@
 # Designing labels
 
-Templates are under **Plugins → Label Templates**. Open one and press
+Templates are under **Labels → Label Templates**. Open one and press
 **Edit**, or press **Add** for a new one.
 
 ## The template
@@ -9,7 +9,7 @@ Templates are under **Plugins → Label Templates**. Open one and press
 |---|---|
 | Name, Description | Shown in the print menus. |
 | Object types | What the template prints labels for. Objects of these types get the print buttons. |
-| Logo | The image the template's logo element shows. Upload logos under **Plugins → Label Logos**. |
+| Logo | The image the template's logo element shows. Upload logos under **Labels → Logos**. |
 
 ## The editor
 

@@ -13,8 +13,9 @@ down.
 
 ## The print page
 
-The page shows the labels enlarged. Change the template or the number of
-copies at the top, then press **Print**.
+The page shows the labels enlarged, with a tab for each template of the
+object type. Pick a template, set the number of copies, then press
+**Print**. Only the labels are printed, not NetBox's menus.
 
 Each label is one page of exactly the label's size. In the print dialog:
 

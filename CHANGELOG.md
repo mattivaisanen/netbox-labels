@@ -15,3 +15,7 @@ First test build.
 - Four starting templates: 2:1 with QR code, 4:1 strip with QR code, 4:1
   text only, 1:1 with QR code.
 - REST API for templates and logos.
+- Own Labels tab in the navigation bar, and a Settings page for
+  superusers that overrides `configuration.py`.
+- Print page inside NetBox's layout, with one tab per template; printing
+  still gives only the labels, one per page.

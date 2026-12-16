@@ -16,8 +16,8 @@ from utilities.forms.fields import (
 )
 from utilities.forms.rendering import FieldSet
 
+from . import plugin_settings
 from .models import LabelLogo, LabelTemplate
-from .placeholders import setting
 
 # Accepted logo files: extension -> MIME type, and how each file starts
 # (checked, so a renamed file of another kind is refused).
@@ -120,7 +120,7 @@ class LabelLogoForm(NetBoxModelForm):
                 raise forms.ValidationError(_('Choose an image file.'))
             return None
 
-        limit = int(setting('max_logo_kb')) * 1024
+        limit = int(plugin_settings.get_setting('max_logo_kb')) * 1024
         if upload.size > limit:
             raise forms.ValidationError(_('The file is larger than {kb} kB.').format(kb=limit // 1024))
         extension = upload.name.rsplit('.', 1)[-1].lower() if '.' in upload.name else ''
@@ -164,3 +164,56 @@ class LabelLogoBulkEditForm(NetBoxModelBulkEditForm):
 
     fieldsets = (FieldSet('description'),)
     nullable_fields = ('description',)
+
+
+#
+# Settings page
+#
+
+class SettingsForm(forms.Form):
+    """One field per setting of a Settings page tab. Only these fields are
+    saved, so a tab never touches the settings of another: an unchecked box
+    missing from the POST would otherwise read as "off"."""
+
+    def __init__(self, *args, keys=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # In the tab's order, so related settings sit together.
+        self.settings = (
+            list(plugin_settings.SETTINGS) if keys is None else [plugin_settings.BY_KEY[key] for key in keys]
+        )
+        for setting in self.settings:
+            if setting.kind == plugin_settings.KIND_BOOL:
+                field = forms.BooleanField(required=False)
+            elif setting.kind == plugin_settings.KIND_CHOICE:
+                field = forms.ChoiceField(choices=setting.choices)
+            elif setting.kind == plugin_settings.KIND_MODELS:
+                field = forms.CharField(required=False, validators=[_valid_models])
+            else:
+                field = forms.CharField(required=False)
+            field.label, field.help_text = setting.label, setting.help_text
+            self.fields[setting.key] = field
+            if not self.is_bound:
+                self.initial[setting.key] = setting.normalize(plugin_settings.get_setting(setting.key))
+
+    def stored_values(self):
+        return {
+            setting.key: setting.normalize(self.cleaned_data.get(setting.key))
+            for setting in self.settings
+        }
+
+
+def _valid_models(value):
+    """Every entry names an installed model, as app_label.model."""
+    from django.apps import apps
+
+    unknown = []
+    for label in plugin_settings.model_labels(value):
+        try:
+            apps.get_model(label)
+        except (LookupError, ValueError):
+            unknown.append(label)
+    if unknown:
+        raise forms.ValidationError(
+            _('Unknown object type: %(labels)s. Use app_label.model, such as dcim.device.'),
+            params={'labels': ', '.join(unknown)},
+        )

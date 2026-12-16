@@ -1,0 +1,217 @@
+"""
+Plugin settings superusers can change in NetBox (Labels -> Settings).
+
+configuration.py (PLUGINS_CONFIG['netbox_labels']) gives every setting its
+value. A value saved on the Settings page overrides it until someone
+presses "Use configuration.py" next to it. Saving a value equal to the
+configuration.py value removes the override, so the page only stores what
+differs.
+
+Saved values are PluginSetting rows, read at most once per web request and
+never cached at startup, so a change applies at once in every NetBox
+process, without a restart.
+"""
+from dataclasses import dataclass, field
+
+from django.apps import apps
+from django.db import connection
+from django.utils.translation import gettext_lazy as _
+
+from netbox.context import current_request
+from netbox.plugins.utils import get_plugin_config
+
+from .models import PluginSetting
+
+APP = 'netbox_labels'
+
+#: Attribute on the current request that holds this request's saved values.
+_MEMO_ATTR = '_netbox_labels_settings'
+
+KIND_BOOL = 'bool'
+KIND_CHOICE = 'choice'
+KIND_TEXT = 'text'
+#: A list of model labels (app_label.model): a list in configuration.py,
+#: comma separated text on the Settings page.
+KIND_MODELS = 'models'
+
+
+def model_labels(value):
+    """['dcim.device', ...] from a list or comma separated text, lower case,
+    without blanks or repeats, in the given order."""
+    if isinstance(value, str):
+        value = value.split(',')
+    labels = []
+    for item in value or ():
+        label = str(item).strip().lower()
+        if label and label not in labels:
+            labels.append(label)
+    return labels
+
+
+@dataclass(frozen=True)
+class Setting:
+    key: str
+    label: str
+    help_text: str
+    kind: str
+    choices: tuple = field(default=())
+
+    def normalize(self, value):
+        """The value as the plugin uses it, so equal meanings compare equal."""
+        if self.kind == KIND_BOOL:
+            return value is not False
+        if self.kind == KIND_CHOICE:
+            keys = [key for key, _label in self.choices]
+            value = str(value) if value is not None else None
+            return value if value in keys else keys[0]
+        if self.kind == KIND_MODELS:
+            return ', '.join(model_labels(value))
+        return (value or '').strip()
+
+
+#: QR error correction levels. The first is the default.
+ERROR_CORRECTION_CHOICES = (
+    ('L', _('L: smallest code, survives 7 % damage')),
+    ('M', _('M: survives 15 % damage')),
+    ('Q', _('Q: survives 25 % damage')),
+    ('H', _('H: largest code, survives 30 % damage')),
+)
+
+SETTINGS = (
+    Setting(
+        'netbox_url', _('NetBox address'),
+        _("NetBox's address as people reach it, such as https://netbox.example.com. QR codes link to it. "
+          'Empty: the address the print page was opened with.'),
+        KIND_TEXT,
+    ),
+    Setting(
+        'qr_strip_scheme', _('Leave out https://'),
+        _('Phones open the link without it. A shorter link gives a QR code with fewer, larger dots.'),
+        KIND_BOOL,
+    ),
+    Setting(
+        'qr_strip_www', _('Leave out www.'),
+        _('Drop a leading www. from the address.'),
+        KIND_BOOL,
+    ),
+    Setting(
+        'qr_strip_trailing_slash', _('Leave out the last /'),
+        _('NetBox adds it back with a redirect.'),
+        KIND_BOOL,
+    ),
+    Setting(
+        'qr_error_correction', _('Error correction'),
+        _('How much of a QR code can be scratched or dirty and still scan. Higher levels make denser codes.'),
+        KIND_CHOICE, choices=ERROR_CORRECTION_CHOICES,
+    ),
+    Setting(
+        'button_models', _('Print buttons on'),
+        _('Object types whose pages and lists get the Print label buttons, as app_label.model separated by '
+          'commas, such as dcim.device, dcim.rack. Empty: every type some template is for.'),
+        KIND_MODELS,
+    ),
+)
+
+BY_KEY = {setting.key: setting for setting in SETTINGS}
+
+
+@dataclass(frozen=True)
+class Tab:
+    slug: str
+    label: str
+    keys: tuple
+    #: A line shown above the settings, or empty.
+    intro: str = ''
+
+
+#: The Settings page tabs, in order. Each tab saves only its own settings.
+TABS = (
+    Tab('qr', _('QR Codes'), (
+        'netbox_url', 'qr_strip_scheme', 'qr_strip_www', 'qr_strip_trailing_slash', 'qr_error_correction',
+    ), _('Changes apply to every label printed from now on. Labels already on things keep their old code.')),
+    Tab('buttons', _('Print Buttons'), ('button_models',)),
+)
+
+TAB_BY_SLUG = {tab.slug: tab for tab in TABS}
+
+#: Whether the PluginSetting table exists yet (code can run before `migrate`).
+_table_ready = False
+
+
+def config_value(key, default=None):
+    """The configuration.py value (or the plugin default)."""
+    return get_plugin_config(APP, key, default)
+
+
+def _load():
+    global _table_ready
+    if not _table_ready:
+        if PluginSetting._meta.db_table not in connection.introspection.table_names():
+            return {}
+        _table_ready = True
+    return dict(PluginSetting.objects.filter(key__in=BY_KEY).values_list('key', 'value'))
+
+
+def saved_values():
+    """{key: value} saved on the Settings page, read once per request."""
+    request = current_request.get()
+    memo = getattr(request, _MEMO_ATTR, None) if request is not None else None
+    if memo is not None:
+        return memo
+    values = _load()
+    if request is not None:
+        try:
+            setattr(request, _MEMO_ATTR, values)
+        except AttributeError:
+            pass
+    return values
+
+
+def forget_request_values():
+    request = current_request.get()
+    if request is not None and hasattr(request, _MEMO_ATTR):
+        delattr(request, _MEMO_ATTR)
+
+
+def get_setting(key, default=None):
+    """The value in effect: saved on the Settings page, else configuration.py,
+    else the plugin default."""
+    if key in BY_KEY:
+        saved = saved_values()
+        if key in saved:
+            return saved[key]
+    return config_value(key, default)
+
+
+def plugin_default(key):
+    """The plugin's own default (default_settings in __init__.py)."""
+    return apps.get_app_config(APP).default_settings.get(key)
+
+
+def source(key):
+    """Where the value in effect comes from: 'saved', 'config' or 'default'."""
+    if key in saved_values():
+        return 'saved'
+    setting = BY_KEY[key]
+    if setting.normalize(config_value(key)) == setting.normalize(plugin_default(key)):
+        return 'default'
+    return 'config'
+
+
+def save(key, value, user=None):
+    """Store `value`, or drop the saved value when it means the same as
+    configuration.py's. Returns True if a value is now saved."""
+    setting = BY_KEY[key]
+    if setting.normalize(value) == setting.normalize(config_value(key)):
+        reset(key)
+        return False
+    PluginSetting.objects.update_or_create(key=key, defaults={'value': value, 'updated_by': user})
+    forget_request_values()
+    return True
+
+
+def reset(key):
+    """Go back to the configuration.py value."""
+    deleted, _rows = PluginSetting.objects.filter(key=key).delete()
+    forget_request_values()
+    return bool(deleted)

@@ -3,6 +3,12 @@
 Settings go in `PLUGINS_CONFIG['netbox_labels']` in `configuration.py`.
 Every setting is optional.
 
+Superusers can also change the QR code and print button settings in
+NetBox, under **Labels → Settings**. A value saved there overrides
+`configuration.py` until **Use configuration.py** is pressed next to it.
+Changes apply at once, without a restart. Each setting shows where its
+value comes from: *Default*, *From configuration.py* or *Saved here*.
+
 | Setting | Default | Meaning |
 |---|---|---|
 | `netbox_url` | `''` | NetBox's address as people reach it. QR codes link to it. Empty: the address the print page was opened with, which is wrong behind some proxies. |
@@ -11,7 +17,7 @@ Every setting is optional.
 | `qr_strip_trailing_slash` | `True` | Leave the last `/` out. NetBox adds it back with a redirect. |
 | `qr_error_correction` | `'L'` | `L`, `M`, `Q` or `H`. Higher levels survive more damage but make denser codes. |
 | `button_models` | `[]` | Object types (`app_label.model`) that get the print buttons. Empty: every type some template is for. |
-| `max_logo_kb` | `512` | Largest logo file accepted. |
+| `max_logo_kb` | `512` | Largest logo file accepted. `configuration.py` only. |
 
 ## How short is the QR code?
 

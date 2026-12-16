@@ -43,7 +43,7 @@ class NetBoxLabelsConfig(PluginConfig):
     }
 
     template_extensions = 'template_content.template_extensions'
-    menu_items = 'navigation.menu_items'
+    menu = 'navigation.menu'
 
 
 config = NetBoxLabelsConfig

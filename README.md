@@ -58,7 +58,7 @@ Apply the database changes and restart NetBox:
 cd /opt/netbox/netbox && python manage.py migrate netbox_labels
 ```
 
-The plugin starts with four example templates under **Plugins → Label
+The plugin starts with four example templates under **Labels → Label
 Templates**. Give users the `netbox_labels` permissions they need under
 **Admin → Permissions**.
 

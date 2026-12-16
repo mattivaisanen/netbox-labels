@@ -8,6 +8,7 @@ from netbox.plugins import PluginTemplateExtension
 
 from .models import LabelTemplate
 from .placeholders import setting
+from .plugin_settings import model_labels
 from .views import print_url
 
 
@@ -15,8 +16,8 @@ def templates_for(model, user):
     """The label templates `user` may see for objects of `model`."""
     if model is None or model._meta.app_label == 'netbox_labels':
         return []
-    allowed = setting('button_models') or []
-    if allowed and model._meta.label_lower not in [label.lower() for label in allowed]:
+    allowed = model_labels(setting('button_models'))
+    if allowed and model._meta.label_lower not in allowed:
         return []
     if not user.has_perm('netbox_labels.view_labeltemplate'):
         return []

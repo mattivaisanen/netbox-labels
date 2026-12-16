@@ -2,13 +2,15 @@
 Label templates and the logos they print.
 
 Both are NetBoxModels: change log, tags, custom fields, REST API and Event
-Rules come with that. A logo is stored in the database as a data: URI, not
+Rules come with that. PluginSetting is plain bookkeeping for the Settings
+page (see plugin_settings.py). A logo is stored in the database as a data: URI, not
 as an uploaded file, so it needs no media folder, travels with a database
 backup and shows up the same on every NetBox server.
 """
 import math
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -106,3 +108,20 @@ class LabelTemplate(NetBoxModel):
     @property
     def element_count(self):
         return len((self.layout or {}).get('elements', []))
+
+
+class PluginSetting(models.Model):
+    """A setting saved on the Settings page, overriding configuration.py
+    until reset. See plugin_settings.py."""
+    key = models.CharField(max_length=100, unique=True)
+    value = models.JSONField(null=True, blank=True)
+    updated = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        to=settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+
+    class Meta:
+        ordering = ('key',)
+
+    def __str__(self):
+        return self.key

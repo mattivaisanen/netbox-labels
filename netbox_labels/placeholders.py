@@ -21,8 +21,6 @@ import re
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 
-from netbox.plugins import get_plugin_config
-
 PLACEHOLDER = re.compile(r'\{([A-Za-z0-9_.]+)\}')
 
 # Relations followed at most this deep: {rack.location.site.region.name}.
@@ -33,7 +31,10 @@ SECRET = re.compile(r'password|secret|token|key|hash', re.IGNORECASE)
 
 
 def setting(name):
-    return get_plugin_config('netbox_labels', name)
+    """A setting in effect: saved on the Settings page, else configuration.py."""
+    from .plugin_settings import get_setting  # imports the models
+
+    return get_setting(name)
 
 
 def qr_text(obj, request=None):

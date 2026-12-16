@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from core.models import ObjectType
 
-from .. import NetBoxLabelsConfig, layout, placeholders
+from .. import NetBoxLabelsConfig, layout, placeholders, plugin_settings
 from ..forms import LabelLogoForm
 from ..models import LabelTemplate
 from .utils import make_device, make_user
@@ -77,6 +77,7 @@ class PageTests(TestCase):
         for page in [
             url('labeltemplate_list'), url('labeltemplate', self.template.pk), url('labeltemplate_add'),
             url('labeltemplate_edit', self.template.pk), url('labellogo_list'), url('labellogo_add'), print_url,
+            url('settings'), url('settings') + '?tab=buttons',
         ]:
             with self.subTest(page=page):
                 self.assertEqual(self.client.get(page).status_code, 200)
@@ -86,6 +87,17 @@ class PageTests(TestCase):
         self.assertContains(response, 'Print label')
         response = self.client.get(url('print') + f'?object_type=dcim.device&pk={self.device.pk}')
         self.assertContains(response, '"{name}": "edge-1"')
+
+    @override_settings(PLUGINS_CONFIG=PLUGIN_CONFIG)
+    def test_settings_page_overrides_configuration(self):
+        self.client.post(url('settings') + '?tab=qr', {
+            'netbox_url': 'https://www.netbox.example.com', 'qr_strip_www': 'on', 'qr_strip_trailing_slash': 'on',
+            'qr_error_correction': 'M',
+        })
+        self.assertEqual(placeholders.qr_text(self.device), f'https://netbox.example.com/dcim/devices/{self.device.pk}')
+        self.assertEqual(plugin_settings.source('qr_error_correction'), 'saved')
+        self.client.post(url('settings') + '?tab=qr', {'reset': 'qr_strip_scheme'})
+        self.assertEqual(placeholders.qr_text(self.device), f'netbox.example.com/dcim/devices/{self.device.pk}')
 
     def test_preview_data(self):
         response = self.client.get(url('preview_data'), {'object_type': 'dcim.device', 'text': '{site}'})

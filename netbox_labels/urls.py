@@ -11,6 +11,7 @@ urlpatterns = [
     path('logos/<int:pk>/', include(get_model_urls('netbox_labels', 'labellogo'))),
 
     path('print/', views.PrintView.as_view(), name='print'),
+    path('settings/', views.SettingsView.as_view(), name='settings'),
     path('editor/preview/', views.PreviewDataView.as_view(), name='preview_data'),
     path('editor/objects/', views.ObjectSearchView.as_view(), name='object_search'),
     path('assets/<str:name>', assets.asset, name='asset'),
