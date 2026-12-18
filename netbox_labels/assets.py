@@ -1,5 +1,5 @@
 """
-Serves the JavaScript and CSS (label.js, editor.js, editor.css, qrcode.js)
+Serves the JavaScript and CSS (label.js, download.js, editor.js, editor.css, qrcode.js)
 from the plugin's own folder.
 
 They are not Django static files on purpose: static files only reach the
@@ -22,6 +22,7 @@ FOLDER = os.path.join(os.path.dirname(__file__), 'assets')
 FILES = {
     'qrcode.js': 'text/javascript',
     'label.js': 'text/javascript',
+    'download.js': 'text/javascript',
     'editor.js': 'text/javascript',
     'editor.css': 'text/css',
     'print.css': 'text/css',

@@ -19,3 +19,5 @@ First test build.
   superusers that overrides `configuration.py`.
 - Print page inside NetBox's layout, with one tab per template; printing
   still gives only the labels, one per page.
+- Download SVG on the print page (one file, or a ZIP for several labels)
+  and on the template page.
