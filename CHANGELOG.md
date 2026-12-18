@@ -17,6 +17,8 @@ First test build.
 - REST API for templates and logos.
 - Own Labels tab in the navigation bar, and a Settings page for
   superusers that overrides `configuration.py`.
+- Bulk Print: labels for every device matching a site, role and other
+  choices.
 - Print page inside NetBox's layout, with one tab per template; printing
   still gives only the labels, one per page.
 - Download SVG on the print page (one file, or a ZIP for several labels)

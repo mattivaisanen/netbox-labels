@@ -4,13 +4,18 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from core.models import ObjectType
+from dcim.choices import DeviceStatusChoices
+from dcim.models import Device, DeviceRole, DeviceType, Location, Rack, Site
+from extras.models import Tag
 from netbox.forms import NetBoxModelBulkEditForm, NetBoxModelFilterSetForm, NetBoxModelForm, NetBoxModelImportForm
+from tenancy.models import Tenant
 from utilities.forms.fields import (
     CommentField,
     ContentTypeMultipleChoiceField,
     CSVModelChoiceField,
     CSVMultipleContentTypeField,
     DynamicModelChoiceField,
+    DynamicModelMultipleChoiceField,
     JSONField,
     TagFilterField,
 )
@@ -164,6 +169,54 @@ class LabelLogoBulkEditForm(NetBoxModelBulkEditForm):
 
     fieldsets = (FieldSet('description'),)
     nullable_fields = ('description',)
+
+
+#
+# Bulk print
+#
+
+class BulkPrintForm(forms.Form):
+    """
+    Picks devices by where they are and what they are, such as every
+    switch at one site. The field names are the device list's filter
+    names, so the form's data goes straight into NetBox's DeviceFilterSet.
+    """
+    site_id = DynamicModelMultipleChoiceField(queryset=Site.objects.all(), required=False, label=_('Site'))
+    location_id = DynamicModelMultipleChoiceField(
+        queryset=Location.objects.all(), required=False, label=_('Location'),
+        query_params={'site_id': '$site_id'},
+    )
+    rack_id = DynamicModelMultipleChoiceField(
+        queryset=Rack.objects.all(), required=False, label=_('Rack'),
+        query_params={'site_id': '$site_id', 'location_id': '$location_id'},
+    )
+    role_id = DynamicModelMultipleChoiceField(queryset=DeviceRole.objects.all(), required=False, label=_('Role'))
+    device_type_id = DynamicModelMultipleChoiceField(
+        queryset=DeviceType.objects.all(), required=False, label=_('Device type'),
+    )
+    status = forms.MultipleChoiceField(choices=DeviceStatusChoices, required=False, label=_('Status'))
+    tenant_id = DynamicModelMultipleChoiceField(queryset=Tenant.objects.all(), required=False, label=_('Tenant'))
+    tag = DynamicModelMultipleChoiceField(
+        queryset=Tag.objects.all(), to_field_name='slug', required=False, label=_('Tags'),
+    )
+    template = forms.ModelChoiceField(
+        queryset=LabelTemplate.objects.none(), required=False, label=_('Label template'),
+        empty_label=_('First one'), help_text=_('Can also be changed on the print page.'),
+    )
+
+    fieldsets = (
+        FieldSet('site_id', 'location_id', 'rack_id', name=_('Where')),
+        FieldSet('role_id', 'device_type_id', 'status', 'tenant_id', 'tag', name=_('What')),
+        FieldSet('template', name=_('Label')),
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Only the device templates the user may see.
+        templates = LabelTemplate.objects.filter(object_types=ObjectType.objects.get_for_model(Device))
+        if user is not None:
+            templates = templates.restrict(user, 'view')
+        self.fields['template'].queryset = templates
 
 
 #
