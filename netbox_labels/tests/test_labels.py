@@ -87,6 +87,7 @@ class PageTests(TestCase):
         self.assertContains(response, 'Print label')
         response = self.client.get(url('print') + f'?object_type=dcim.device&pk={self.device.pk}')
         self.assertContains(response, '"{name}": "edge-1"')
+        self.assertContains(response, 'Download SVG')
 
     @override_settings(PLUGINS_CONFIG=PLUGIN_CONFIG)
     def test_settings_page_overrides_configuration(self):

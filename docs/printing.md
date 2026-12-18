@@ -23,7 +23,21 @@ Each label is one page of exactly the label's size. In the print dialog:
 - Set margins to **None** and scale to **100 %** (or *Actual size*).
 - Turn off headers and footers.
 
-To keep a file, choose *Save as PDF* as the printer.
+To keep a file, choose *Save as PDF* as the printer, or use **Download
+SVG** (below).
+
+## Downloading as SVG
+
+**Download SVG** on the print page saves the labels as SVG files, for
+printer software, a vector editor or a document. One object gives one
+`.svg` file; several give a `.zip` with one file per object, named after
+it. Copies are left out. The template page has the same button for its
+preview.
+
+The files are true to size in millimetres, and logos and QR codes are
+inside them. Texts stay text: open the file on a computer with the same
+fonts as the browser that made it, or texts may come out wider or
+narrower than on screen.
 
 ### Printing on sheets
 

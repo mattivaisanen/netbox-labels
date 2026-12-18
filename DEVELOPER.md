@@ -26,6 +26,7 @@ drawn or what a layout may contain.
 | `template_content.py` | Print label (object pages) and Print labels (object lists). |
 | `assets.py` | Serves `assets/` without `collectstatic`. |
 | `assets/label.js` | Label renderer: layout + data to SVG in millimetres. Text fitting measures with a canvas in the same font. |
+| `assets/download.js` | Download SVG: the rendered `<svg>` as a standalone file, or many in an uncompressed ZIP written in place (no library). |
 | `assets/editor.js` | The visual editor. Holds the layout in memory, writes it to the form's hidden fields on every change. |
 | `forms.py`, `filtersets.py`, `tables.py`, `urls.py`, `navigation.py`, `search.py`, `api/` | Standard NetBox UI and REST API. |
 

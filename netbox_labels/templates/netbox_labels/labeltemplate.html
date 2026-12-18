@@ -35,14 +35,17 @@
     <div class="card">
       <h2 class="card-header">
         {% trans "Preview" %}
-        {% if sample_object %}
-          <span class="text-secondary fw-normal ms-2">{{ sample_object }}</span>
-          <div class="card-actions">
+        {% if sample_object %}<span class="text-secondary fw-normal ms-2">{{ sample_object }}</span>{% endif %}
+        <div class="card-actions">
+          <button type="button" class="btn btn-ghost-primary btn-sm" id="nbl-download">
+            <i class="mdi mdi-download" aria-hidden="true"></i> {% trans "Download SVG" %}
+          </button>
+          {% if sample_object %}
             <a href="{% url 'plugins:netbox_labels:print' %}?object_type={{ sample_type }}&pk={{ sample_object.pk }}&template={{ object.pk }}" class="btn btn-ghost-primary btn-sm" target="_blank">
               <i class="mdi mdi-printer-outline" aria-hidden="true"></i> {% trans "Print a test label" %}
             </a>
-          </div>
-        {% endif %}
+          {% endif %}
+        </div>
       </h2>
       <div class="nbl-preview-card" id="nbl-preview"></div>
       {% if not sample_object %}
@@ -60,6 +63,7 @@
 {{ sample|json_script:"nbl-sample" }}
 <script src="{% label_asset 'qrcode.js' %}"></script>
 <script src="{% label_asset 'label.js' %}"></script>
+<script src="{% label_asset 'download.js' %}"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     var template = JSON.parse(document.getElementById('nbl-template').textContent);
@@ -69,6 +73,12 @@
     svg.setAttribute('width', template.width * 3 + 'mm');
     svg.setAttribute('height', template.height * 3 + 'mm');
     document.getElementById('nbl-preview').appendChild(svg);
+
+    // The download is drawn again without the editor's outlines, at true size.
+    document.getElementById('nbl-download').addEventListener('click', function () {
+      var label = NetBoxLabel.render(template, sample, {sampleQr: 'netbox.example.com/dcim/devices/1'});
+      NetBoxLabelDownload.svg(label, template.name + (sample ? ' - ' + sample.display : ''));
+    });
   });
 </script>
 {% endblock %}
