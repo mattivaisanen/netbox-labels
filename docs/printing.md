@@ -11,26 +11,6 @@ Above an object list, tick the rows, then pick a template under **Print
 labels**. Up to 500 labels print in one go; filter the list to narrow it
 down.
 
-## New devices
-
-**Labels → Bulk Add Devices** adds many devices of one type in one go and
-opens the print page for them, so new hardware can be labelled as it is
-racked. It needs the permission to add devices.
-
-- **Names** take a range in brackets, which makes one device per value.
-  Numbers keep their leading zeros, and several ranges multiply:
-  `edge-[1-2][a-b]` makes `edge-1a`, `edge-1b`, `edge-2a` and `edge-2b`.
-- Device type, role, status, site and the other fields are the same for
-  every device. A rack is set without a position.
-- **Serial numbers** and **asset tags** are optional, one per line in the
-  order of the names. When given, there must be one for every device.
-- **Print labels with** picks a template for devices. Leave it empty to go
-  to the device list instead.
-
-Up to 500 devices are added at once. If any device can't be saved, for
-example because its name is taken at the site, none are added and the form
-says which one failed.
-
 ## The print page
 
 The page shows the labels enlarged, with a tab for each template of the

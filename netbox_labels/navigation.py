@@ -21,11 +21,6 @@ menu = PluginMenu(
                     ),
                 ),
             ),
-            PluginMenuItem(
-                link='plugins:netbox_labels:device_bulk_add',
-                link_text=_('Bulk Add Devices'),
-                permissions=['dcim.add_device'],
-            ),
         )),
         (_('Setup'), (
             PluginMenuItem(

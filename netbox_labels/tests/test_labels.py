@@ -6,7 +6,6 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from core.models import ObjectType
-from dcim.models import Device
 
 from .. import NetBoxLabelsConfig, layout, placeholders, plugin_settings
 from ..forms import LabelLogoForm
@@ -78,7 +77,7 @@ class PageTests(TestCase):
         for page in [
             url('labeltemplate_list'), url('labeltemplate', self.template.pk), url('labeltemplate_add'),
             url('labeltemplate_edit', self.template.pk), url('labellogo_list'), url('labellogo_add'), print_url,
-            url('settings'), url('settings') + '?tab=buttons', url('device_bulk_add'),
+            url('settings'), url('settings') + '?tab=buttons',
         ]:
             with self.subTest(page=page):
                 self.assertEqual(self.client.get(page).status_code, 200)
@@ -128,38 +127,3 @@ class LogoFormTests(TestCase):
         form = LabelLogoForm(data={'name': 'Real'}, files={'upload': upload})
         self.assertTrue(form.is_valid(), form.errors)
         self.assertTrue(form.save().image.startswith('data:image/svg+xml;base64,'))
-
-
-class DeviceBulkAddTests(TestCase):
-    def setUp(self):
-        self.client.force_login(make_user(is_superuser=True))
-        first = make_device()
-        self.form = {
-            'device_type': first.device_type.pk, 'role': first.role.pk, 'site': first.site.pk,
-            'status': 'active', 'name_pattern': 'sw-[01-03]',
-        }
-
-    def test_pattern_adds_devices_and_opens_print_page(self):
-        template = LabelTemplate.objects.create(name='Device label', width=50, height=25)
-        template.object_types.set([ObjectType.objects.get_for_model(Device)])
-        response = self.client.post(url('device_bulk_add'), {
-            **self.form, 'serials': 'A1\nA2\nA3', 'label_template': template.pk,
-        })
-        self.assertEqual(response.status_code, 302)
-        self.assertIn(url('print'), response.url)
-        self.assertEqual(
-            list(Device.objects.filter(name__startswith='sw-').order_by('name').values_list('name', 'serial')),
-            [('sw-01', 'A1'), ('sw-02', 'A2'), ('sw-03', 'A3')],
-        )
-
-    def test_one_bad_device_adds_none(self):
-        # sw-02 already exists at the site, so the whole batch is refused.
-        make_device(name='sw-02')
-        response = self.client.post(url('device_bulk_add'), self.form)
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(Device.objects.filter(name__in=['sw-01', 'sw-03']).exists())
-
-    def test_serial_count_must_match(self):
-        response = self.client.post(url('device_bulk_add'), {**self.form, 'serials': 'A1\nA2'})
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(Device.objects.filter(name='sw-01').exists())
