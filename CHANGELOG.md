@@ -23,3 +23,5 @@ First test build.
   still gives only the labels, one per page.
 - Download SVG on the print page (one file, or a ZIP for several labels)
   and on the template page.
+- Conditional separators between fields, `{asset_tag}[ | ]{serial}`,
+  printed only when both fields have a value.

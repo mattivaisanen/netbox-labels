@@ -86,6 +86,12 @@ When every field in a text is empty for an object, the whole text is left
 off its label. `Bay {position}` prints nothing for an object with no
 position, rather than a lone "Bay".
 
+To put a separator between two fields only when both have a value, write
+it in square brackets between them, with no space outside the brackets:
+`{site}[ / ]{rack}` prints "Site A / R1", or just one of them when the
+other is empty. Separators can chain: `{a}[, ]{b}[, ]{c}` lists whichever
+of the three are set. Brackets anywhere else print as typed.
+
 Text options:
 
 - **Font**: Sans, Condensed, Serif or Monospace.
