@@ -27,6 +27,10 @@
         <i class="mdi mdi-pencil"></i> {% trans "Edit Template" %}
       </a>
     {% endif %}
+    <button type="button" class="btn btn-outline-primary" id="nbl-download" {% if not labels %}disabled{% endif %}
+            title="{% trans "One SVG file per label; several labels come as a ZIP file" %}">
+      <i class="mdi mdi-download"></i> {% trans "Download SVG" %}
+    </button>
     <button type="button" class="btn btn-primary" onclick="window.print()" {% if not labels %}disabled{% endif %}>
       <i class="mdi mdi-printer-outline"></i> {% trans "Print" %}
     </button>
@@ -91,6 +95,7 @@
 {{ labels|json_script:"nbl-labels-data" }}
 <script src="{% label_asset 'qrcode.js' %}"></script>
 <script src="{% label_asset 'label.js' %}"></script>
+<script src="{% label_asset 'download.js' %}"></script>
 <script>
   (function () {
     var template = JSON.parse(document.getElementById('nbl-template').textContent);
@@ -98,7 +103,9 @@
     var copies = {{ copies }};
     if (!template) { return; }
     var sheet = document.getElementById('nbl-labels');
+    var files = [];  // one SVG per object for Download SVG, copies left out
     labels.forEach(function (label) {
+      files.push({name: label.display, svg: NetBoxLabel.render(template, label)});
       for (var copy = 0; copy < copies; copy++) {
         var page = document.createElement('div');
         page.className = 'nbl-page';
@@ -107,6 +114,14 @@
         page.title = label.display;
         page.appendChild(NetBoxLabel.render(template, label));
         sheet.appendChild(page);
+      }
+    });
+
+    document.getElementById('nbl-download').addEventListener('click', function () {
+      if (files.length === 1) {
+        NetBoxLabelDownload.svg(files[0].svg, files[0].name);
+      } else {
+        NetBoxLabelDownload.zip(files, template.name + ' labels');
       }
     });
   })();
