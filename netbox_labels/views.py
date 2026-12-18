@@ -8,6 +8,8 @@ from django.utils.translation import gettext as _
 from django.views.generic import View
 
 from core.models import ObjectType
+from dcim.filtersets import DeviceFilterSet
+from dcim.models import Device
 from netbox.views import generic
 from utilities.views import ConditionalLoginRequiredMixin, register_model_view
 
@@ -237,6 +239,33 @@ class PrintView(ConditionalLoginRequiredMixin, View):
             'copies': copies,
             'return_url': objects[0].get_absolute_url() if len(objects) == 1 else '',
         })
+
+
+class BulkPrintView(ConditionalLoginRequiredMixin, View):
+    """
+    Labels -> Bulk Print: pick devices with a few filters, such as every
+    switch at one site, and open the print page for all of them.
+    """
+    template_name = 'netbox_labels/bulk_print.html'
+
+    def get(self, request):
+        viewable(request, Device)  # Only for users who may view devices.
+        # The form submits with GET, so a filled-in page can be bookmarked.
+        if 'show' not in request.GET:
+            return render(request, self.template_name, {'form': forms.BulkPrintForm(user=request.user)})
+
+        form = forms.BulkPrintForm(request.GET, user=request.user)
+        if form.is_valid():
+            devices = DeviceFilterSet(request.GET, viewable(request, Device)).qs
+            pks = list(devices.values_list('pk', flat=True)[:MAX_LABELS + 1])
+            if not pks:
+                form.add_error(None, _('No devices match.'))
+            elif len(pks) > MAX_LABELS:
+                form.add_error(None, _('More than {max} devices match. Narrow the choice down.').format(max=MAX_LABELS))
+            else:
+                device_type = ObjectType.objects.get_for_model(Device)
+                return redirect(print_url(device_type, pks, form.cleaned_data.get('template')))
+        return render(request, self.template_name, {'form': form})
 
 
 class PreviewDataView(ConditionalLoginRequiredMixin, View):

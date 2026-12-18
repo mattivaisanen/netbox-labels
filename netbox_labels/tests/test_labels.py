@@ -6,6 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from core.models import ObjectType
+from dcim.models import DeviceRole
 
 from .. import NetBoxLabelsConfig, layout, placeholders, plugin_settings
 from ..forms import LabelLogoForm
@@ -77,7 +78,7 @@ class PageTests(TestCase):
         for page in [
             url('labeltemplate_list'), url('labeltemplate', self.template.pk), url('labeltemplate_add'),
             url('labeltemplate_edit', self.template.pk), url('labellogo_list'), url('labellogo_add'), print_url,
-            url('settings'), url('settings') + '?tab=buttons',
+            url('settings'), url('settings') + '?tab=buttons', url('bulk_print'),
         ]:
             with self.subTest(page=page):
                 self.assertEqual(self.client.get(page).status_code, 200)
@@ -128,3 +129,23 @@ class LogoFormTests(TestCase):
         form = LabelLogoForm(data={'name': 'Real'}, files={'upload': upload})
         self.assertTrue(form.is_valid(), form.errors)
         self.assertTrue(form.save().image.startswith('data:image/svg+xml;base64,'))
+
+
+class BulkPrintTests(TestCase):
+    def setUp(self):
+        self.client.force_login(make_user(is_superuser=True))
+        self.router = make_device(name='router-1')
+        switch_role = DeviceRole.objects.create(name='Switch', slug='switch')
+        self.switches = [make_device(name=f'switch-{n}', role=switch_role) for n in (1, 2)]
+
+    def test_filters_pick_the_devices(self):
+        response = self.client.get(url('bulk_print'), {'show': 1, 'role_id': self.switches[0].role.pk})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('object_type=dcim.device', response.url)
+        for device in self.switches:
+            self.assertIn(f'pk={device.pk}', response.url)
+        self.assertNotIn(f'pk={self.router.pk}&', response.url + '&')
+
+    def test_no_match_stays_on_the_form(self):
+        response = self.client.get(url('bulk_print'), {'show': 1, 'status': 'offline'})
+        self.assertContains(response, 'No devices match.')

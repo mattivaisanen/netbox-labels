@@ -21,6 +21,11 @@ menu = PluginMenu(
                     ),
                 ),
             ),
+            PluginMenuItem(
+                link='plugins:netbox_labels:bulk_print',
+                link_text=_('Bulk Print'),
+                permissions=['dcim.view_device'],
+            ),
         )),
         (_('Setup'), (
             PluginMenuItem(
