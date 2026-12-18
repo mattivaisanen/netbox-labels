@@ -15,13 +15,24 @@ dots: {name}, {serial}, {site.name}, {device_type.manufacturer},
 Only model fields are followed, never methods or private attributes, so a
 template can't reach anything the object's page wouldn't show. A
 placeholder that names nothing prints as empty text.
+
+Text in square brackets between two placeholders is a separator that only
+prints when there is a value on both sides of it:
+
+    {asset_tag}[ | ]{serial}   ->  "AT-1 | SN123", "AT-1" or "SN123"
+
+Separators chain, so {a}[, ]{b}[, ]{c} joins whichever values are there.
+Brackets anywhere else are printed as typed.
 """
 import re
 
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 
-PLACEHOLDER = re.compile(r'\{([A-Za-z0-9_.]+)\}')
+# Placeholders joined by [separators], {a}[ | ]{b}[, ]{c}, or a lone placeholder.
+# Both are filled in one pass, so a value that contains braces is never read again.
+FIELDS = re.compile(r'\{[A-Za-z0-9_.]+\}(?:\[[^\[\]{}]*\]\{[A-Za-z0-9_.]+\})*')
+FIELDS_PART = re.compile(r'\[([^\[\]{}]*)\]|\{([A-Za-z0-9_.]+)\}')
 
 # Relations followed at most this deep: {rack.location.site.region.name}.
 MAX_DEPTH = 5
@@ -134,11 +145,20 @@ def resolve(text, obj, request=None):
     values = []
 
     def fill(match):
-        value = resolve_path(obj, match.group(1), request)
-        values.append(value)
-        return value
+        # Walk "{a}[sep]{b}[sep]{c}" in order. A separator is held back and
+        # only printed once there is a value both before and after it.
+        result, separator = '', ''
+        for part in FIELDS_PART.finditer(match.group(0)):
+            if part.group(2) is None:
+                separator = part.group(1)
+                continue
+            value = resolve_path(obj, part.group(2), request)
+            values.append(value)
+            if value.strip():
+                result += (separator if result else '') + value
+        return result
 
-    result = PLACEHOLDER.sub(fill, text)
+    result = FIELDS.sub(fill, text)
     if values and not any(value.strip() for value in values):
         return ''
     return result

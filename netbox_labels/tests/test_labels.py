@@ -37,6 +37,13 @@ class PlaceholderTests(TestCase):
         self.assertEqual(placeholders.resolve('S/N {serial}', self.device), 'S/N SN123')
         self.assertEqual(placeholders.resolve('Plain text', self.device), 'Plain text')
 
+    def test_separator_needs_a_value_on_both_sides(self):
+        resolve = placeholders.resolve
+        self.assertEqual(resolve('{serial}[ - ]{description}', self.device), 'SN123 - Core switch')
+        self.assertEqual(resolve('{asset_tag}[ - ]{serial}', self.device), 'SN123')
+        self.assertEqual(resolve('{serial}[, ]{asset_tag}[, ]{name}', self.device), 'SN123, edge-1')
+        self.assertEqual(resolve('[x] {serial}', self.device), '[x] SN123')
+
     def test_private_and_secret_names_are_refused(self):
         self.assertEqual(placeholders.resolve_path(self.device, '_state'), '')
         self.assertEqual(placeholders.resolve_path(self.device, 'site.password'), '')
