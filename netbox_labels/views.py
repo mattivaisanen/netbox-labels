@@ -1,5 +1,6 @@
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
@@ -8,6 +9,8 @@ from django.utils.translation import gettext as _
 from django.views.generic import View
 
 from core.models import ObjectType
+from dcim.models import Device
+from extras.models import CustomField
 from netbox.views import generic
 from utilities.views import ConditionalLoginRequiredMixin, register_model_view
 
@@ -300,6 +303,83 @@ def print_url(object_type, pks=(), template=None):
     if template is not None:
         url += f'&template={template.pk}'
     return url
+
+
+#
+# Bulk add devices
+#
+
+class DeviceBulkCreateView(ConditionalLoginRequiredMixin, View):
+    """
+    Labels -> Bulk Add Devices: many devices from a name pattern in one go,
+    then straight to the print page for their labels. Needs the same
+    permission as adding a device in NetBox.
+    """
+    template_name = 'netbox_labels/device_bulk_add.html'
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect(f"{reverse('login')}?next={request.path}")
+        if not request.user.has_perm('dcim.add_device'):
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request):
+        return render(request, self.template_name, {'form': forms.DeviceBulkCreateForm(user=request.user)})
+
+    def post(self, request):
+        form = forms.DeviceBulkCreateForm(request.POST, user=request.user)
+        if form.is_valid():
+            try:
+                # All or nothing: one bad device rolls back the others.
+                with transaction.atomic():
+                    devices = self.create_devices(request, form.cleaned_data)
+            except ValidationError as error:
+                for message in error.messages:
+                    form.add_error(None, message)
+            else:
+                messages.success(request, _('Added {count} devices.').format(count=len(devices)))
+                template = form.cleaned_data.get('label_template')
+                pks = [device.pk for device in devices]
+                if template is not None:
+                    return redirect(print_url(ObjectType.objects.get_for_model(Device), pks, template))
+                return redirect(reverse('dcim:device_list') + '?' + '&'.join(f'id={pk}' for pk in pks))
+        return render(request, self.template_name, {'form': form})
+
+    @staticmethod
+    def create_devices(request, data):
+        """Save one device per name. Raises ValidationError naming the device that failed."""
+        # Custom fields start at their defaults, as on NetBox's own add form.
+        custom_fields = {
+            field.name: field.default
+            for field in CustomField.objects.get_for_model(Device) if field.default is not None
+        }
+        shared = {key: data[key] for key in (
+            'device_type', 'role', 'status', 'platform', 'site', 'location', 'rack', 'tenant', 'description',
+        )}
+        devices = []
+        for index, name in enumerate(data['name_pattern']):
+            device = Device(
+                name=name,
+                serial=data['serials'][index] if data['serials'] else '',
+                asset_tag=data['asset_tags'][index] if data['asset_tags'] else None,
+                custom_field_data=dict(custom_fields),
+                **shared,
+            )
+            try:
+                device.full_clean()
+            except ValidationError as error:
+                raise ValidationError(_('{name}: {problem}').format(name=name, problem=' '.join(error.messages)))
+            device.save()
+            device.tags.set(data['tags'])
+            devices.append(device)
+
+        # Object permissions may limit which devices the user can add, for
+        # example to some sites only. Check the saved devices against them.
+        allowed = Device.objects.restrict(request.user, 'add').filter(pk__in=[device.pk for device in devices])
+        if allowed.count() != len(devices):
+            raise ValidationError(_('Your permissions do not allow adding these devices.'))
+        return devices
 
 
 #

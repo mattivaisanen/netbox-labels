@@ -22,7 +22,7 @@ drawn or what a layout may contain.
 | `plugin_settings.py` | Settings superusers change on Labels → Settings, layered over `configuration.py`, read once per request. Same design as the calendar plugin's. |
 | `layout.py` | The layout format: element types and their defaults, `clean()` (validation and defaults, used by the model and the API), helpers. |
 | `placeholders.py` | `{field}` resolution (fields and relations only, never methods, private or secret-looking names), the empty-text rule, the QR text and its shortening, field suggestions for the editor. |
-| `views.py` | Standard views, the print page, the Settings page, and two JSON endpoints for the editor: preview data and object search. |
+| `views.py` | Standard views, the print page, Bulk Add Devices, the Settings page, and two JSON endpoints for the editor: preview data and object search. |
 | `template_content.py` | Print label (object pages) and Print labels (object lists). |
 | `assets.py` | Serves `assets/` without `collectstatic`. |
 | `assets/label.js` | Label renderer: layout + data to SVG in millimetres. Text fitting measures with a canvas in the same font. |

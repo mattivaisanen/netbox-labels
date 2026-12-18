@@ -1,0 +1,42 @@
+{% extends 'generic/_base.html' %}
+{% load i18n %}
+
+{# Labels -> Bulk Add Devices. Laid out like NetBox's own add forms. #}
+
+{% block title %}{% trans "Bulk Add Devices" %}{% endblock %}
+
+{% block subtitle %}
+  <div class="text-secondary">{% trans "Add many devices of one type from a name pattern, then print their labels." %}</div>
+{% endblock %}
+
+{% block tabs %}
+  <ul class="nav nav-tabs">
+    <li class="nav-item" role="presentation">
+      <span class="nav-link active" aria-current="page">{% trans "Create" %}</span>
+    </li>
+  </ul>
+{% endblock %}
+
+{% block content %}
+  <form method="post" class="object-edit object-edit--with-sticky-actions mt-5" data-disable-on-submit>
+    {% csrf_token %}
+
+    {# Problems that belong to no single field, such as a device that failed to save. #}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger" role="alert">
+        {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+      </div>
+    {% endif %}
+
+    <div id="form_fields">
+      {% include 'htmx/form.html' %}
+    </div>
+
+    <div class="sticky-actions sticky-actions-footer d-print-none" data-sticky-position="full" data-sticky-when="always">
+      <div class="btn-list">
+        <a href="{% url 'dcim:device_list' %}" class="btn btn-outline-secondary">{% trans "Cancel" %}</a>
+        <button type="submit" class="btn btn-primary">{% trans "Create" %}</button>
+      </div>
+    </div>
+  </form>
+{% endblock %}

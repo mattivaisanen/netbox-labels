@@ -25,6 +25,8 @@ NetBox, on a label printer or on sheets.
 - **Logos** uploaded once (PNG, JPEG, WebP or SVG) and picked per template.
 - **Print label** on every object page and **Print labels** above every
   object list, for the object types a template is for.
+- **Bulk Add Devices**: add many devices from a name pattern, with their
+  serial numbers and asset tags, and print their labels straight away.
 - Templates without a QR code, for plain text labels.
 - REST API for templates and logos.
 
