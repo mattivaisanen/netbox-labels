@@ -25,3 +25,4 @@ First test build.
   and on the template page.
 - Conditional separators between fields, `{asset_tag}[ | ]{serial}`,
   printed only when both fields have a value.
+- IP addresses on labels print without the mask.

@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from core.models import ObjectType
 from dcim.models import DeviceRole
+from ipam.models import IPAddress
 
 from .. import NetBoxLabelsConfig, layout, placeholders, plugin_settings
 from ..forms import LabelLogoForm
@@ -43,6 +44,11 @@ class PlaceholderTests(TestCase):
         self.assertEqual(resolve('{asset_tag}[ - ]{serial}', self.device), 'SN123')
         self.assertEqual(resolve('{serial}[, ]{asset_tag}[, ]{name}', self.device), 'SN123, edge-1')
         self.assertEqual(resolve('[x] {serial}', self.device), '[x] SN123')
+
+    def test_ip_address_prints_without_mask(self):
+        device = make_device(name='edge-2', primary_ip4=IPAddress.objects.create(address='192.0.2.10/24'))
+        self.assertEqual(placeholders.resolve('{primary_ip4}', device), '192.0.2.10')
+        self.assertEqual(placeholders.resolve('{primary_ip4.address}', device), '192.0.2.10')
 
     def test_private_and_secret_names_are_refused(self):
         self.assertEqual(placeholders.resolve_path(self.device, '_state'), '')

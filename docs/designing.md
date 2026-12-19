@@ -80,6 +80,9 @@ the object's values:
 | `{cf.inventory_code}` | A custom field |
 | `{tags}` | The object's tags |
 
+IP addresses print without their mask: `{primary_ip4}` gives "192.0.2.10"
+rather than "192.0.2.10/24".
+
 **Insert field** lists the fields of the type being previewed.
 
 When every field in a text is empty for an object, the whole text is left
