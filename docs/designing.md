@@ -83,6 +83,10 @@ the object's values:
 IP addresses print without their mask: `{primary_ip4}` gives "192.0.2.10"
 rather than "192.0.2.10/24".
 
+Fields of related objects need permission to view those objects, and print
+empty without it. The same template can therefore print less for one user
+than for another. Fields named like passwords or keys never print.
+
 **Insert field** lists the fields of the type being previewed.
 
 When every field in a text is empty for an object, the whole text is left

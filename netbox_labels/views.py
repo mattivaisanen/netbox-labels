@@ -273,13 +273,12 @@ class PreviewDataView(ConditionalLoginRequiredMixin, View):
     JSON for the editor's live preview: the texts filled in for one object
     (?object_type=dcim.device&pk=7&text=...&text=...), or for the first
     object of the type when no pk is given, plus the placeholders the type
-    offers.
+    offers. Only for users who may add or change templates, as the editor is.
     """
 
     def get(self, request):
         if not (request.user.has_perm('netbox_labels.add_labeltemplate')
-                or request.user.has_perm('netbox_labels.change_labeltemplate')
-                or request.user.has_perm('netbox_labels.view_labeltemplate')):
+                or request.user.has_perm('netbox_labels.change_labeltemplate')):
             raise PermissionDenied
         object_type = object_type_from(request.GET.get('object_type'))
         model = object_type.model_class()

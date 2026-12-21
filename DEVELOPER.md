@@ -21,7 +21,7 @@ drawn or what a layout may contain.
 | `models.py` | `LabelTemplate` (size, object types, logo, layout), `LabelLogo` (image as a `data:` URI), and plain `PluginSetting`. |
 | `plugin_settings.py` | Settings superusers change on Labels → Settings, layered over `configuration.py`, read once per request. Same design as the calendar plugin's. |
 | `layout.py` | The layout format: element types and their defaults, `clean()` (validation and defaults, used by the model and the API), helpers. |
-| `placeholders.py` | `{field}` resolution (fields and relations only, never methods, private or secret-looking names), the empty-text rule, the QR text and its shortening, field suggestions for the editor. |
+| `placeholders.py` | `{field}` resolution (fields and relations only, never methods, private or secret-looking names), view permission on related objects, the empty-text rule, the QR text and its shortening, field suggestions for the editor. |
 | `views.py` | Standard views, the print page, Bulk Print, the Settings page, and two JSON endpoints for the editor: preview data and object search. |
 | `template_content.py` | Print label (object pages) and Print labels (object lists). |
 | `assets.py` | Serves `assets/` without `collectstatic`. |
@@ -49,6 +49,14 @@ See the docstring of `layout.py`. Rules worth knowing:
 fits the box width and all lines fit its height, wrapping again at each
 size when wrapping is on. Widths are measured with `CanvasRenderingContext2D`
 at 100 px and scaled, using the same font stack as the SVG.
+
+## Permissions in placeholders
+
+Views check the labelled object, `placeholders.py` every object after it.
+`_viewable()` limits lists and `_may_view()` single objects to what the
+request's user may view; answers are remembered on the request, so a print
+job checks a shared site once. Tags and object types are always shown, as in
+NetBox. Without a request, related objects come out empty: always pass it.
 
 ## QR text
 
