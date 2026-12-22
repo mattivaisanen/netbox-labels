@@ -87,8 +87,11 @@
       <div class="card-body nbl-sheet" id="nbl-labels">
         {% if not template %}
           <p class="text-secondary mb-0">
-            {% blocktrans with type=object_type %}No label template is set up for {{ type }} objects yet. Add one under Labels → Label Templates and tick this object type.{% endblocktrans %}
+            {% blocktrans with type=object_type %}No label template is set up for {{ type }} objects yet. Add a template, or open an existing one and tick this object type.{% endblocktrans %}
           </p>
+          {% if perms.netbox_labels.view_labeltemplate %}
+            <a href="{% url 'plugins:netbox_labels:labeltemplate_list' %}" class="btn btn-primary mt-3 d-print-none">{% trans "Label Templates" %}</a>
+          {% endif %}
         {% elif not labels %}
           <p class="text-secondary mb-0">{% trans "No objects picked, or none you may view." %}</p>
         {% endif %}

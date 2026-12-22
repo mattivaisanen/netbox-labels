@@ -33,6 +33,7 @@ Changed:
   stay black on white.
 - Buttons and the **Label Logos** menu item are named like NetBox's own.
 - Python 3.12 or later is required, as in NetBox 4.7.
+- The print page links to Label Templates when no template fits the object.
 
 Fixed:
 
@@ -46,6 +47,8 @@ Fixed:
 - The Templates column of the logo list showed no number.
 - The logo list had an Import button that led nowhere.
 - Malformed input gave a server error in a few places.
+- On a brand new NetBox the starter templates had no object types, so none of
+  them could be used before editing.
 
 ## 0.1.0 (2026-12-16)
 

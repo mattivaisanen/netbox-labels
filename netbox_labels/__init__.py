@@ -48,7 +48,12 @@ class NetBoxLabelsConfig(PluginConfig):
 
     def ready(self):
         super().ready()
+        from django.db.models.signals import post_migrate
+
         from . import checks  # noqa: F401  (registers the settings check)
+        from .starter_types import link_missing_types
+
+        post_migrate.connect(link_missing_types, sender=self, dispatch_uid='netbox_labels_starter_types')
 
 
 config = NetBoxLabelsConfig
