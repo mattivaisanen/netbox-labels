@@ -101,7 +101,7 @@ def clean(layout, width, height):
     if layout in (None, '', {}):
         return empty()
     if not isinstance(layout, dict) or not isinstance(layout.get('elements', []), list):
-        raise ValidationError(_('The layout must be an object with a list of elements.'))
+        raise ValidationError(_('The layout must be an object that contains a list of elements.'))
     elements = layout.get('elements', [])
     if len(elements) > MAX_ELEMENTS:
         raise ValidationError(_('A label can have at most {count} elements.').format(count=MAX_ELEMENTS))
@@ -111,7 +111,7 @@ def clean(layout, width, height):
     for index, element in enumerate(elements, start=1):
         kind = element.get('type') if isinstance(element, dict) else None
         if not isinstance(kind, str) or kind not in TYPES:
-            raise ValidationError(_('Element {index} has an unknown type.').format(index=index))
+            raise ValidationError(_('The type of element {index} is unknown.').format(index=index))
 
         # A short unique id; the editor uses it to keep track of elements.
         element_id = _clean_text(element.get('id') or f'e{index}')[:20]

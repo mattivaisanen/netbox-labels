@@ -325,4 +325,4 @@ class BulkPrintTests(TestCase):
 
     def test_no_match_stays_on_the_form(self):
         response = self.client.get(url('bulk_print'), {'show': 1, 'status': 'offline'})
-        self.assertContains(response, 'No devices match.')
+        self.assertContains(response, 'No devices match the filters.')

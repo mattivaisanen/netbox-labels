@@ -34,6 +34,10 @@ Changed:
 - Buttons and the **Label Logos** menu item are named like NetBox's own.
 - Python 3.12 or later is required, as in NetBox 4.7.
 - The print page links to Label Templates when no template fits the object.
+- All texts are reviewed and use clear, standard English. *Print buttons on*
+  is now *Object types with print buttons* and *Where* is *Location*. Stored
+  values, settings and API fields keep their names; column headings in exports
+  and label texts in the API follow the new texts.
 
 Fixed:
 

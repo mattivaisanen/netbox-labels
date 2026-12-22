@@ -318,9 +318,9 @@ class BulkPrintView(ConditionalLoginRequiredMixin, View):
         if form.is_valid():
             count = form.devices(viewable(request, Device)).count()
             if not count:
-                form.add_error(None, _('No devices match.'))
+                form.add_error(None, _('No devices match the filters.'))
             elif count > MAX_LABELS:
-                form.add_error(None, _('More than {max} devices match. Narrow the choice down.').format(max=MAX_LABELS))
+                form.add_error(None, _('More than {max} devices match. Add more filters.').format(max=MAX_LABELS))
             else:
                 # The filters rather than the devices, so the address stays short.
                 url = print_url(ObjectType.objects.get_for_model(Device), template=form.cleaned_data.get('template'))
@@ -402,7 +402,7 @@ class SettingsView(ConditionalLoginRequiredMixin, View):
         if not request.user.is_authenticated:
             return redirect(f"{reverse('login')}?next={request.path}")
         if not request.user.is_superuser:
-            raise PermissionDenied(_('Only superusers can change Labels settings.'))
+            raise PermissionDenied(_('Only superusers can change the Labels settings.'))
         return super().dispatch(request, *args, **kwargs)
 
     @staticmethod
@@ -439,7 +439,7 @@ class SettingsView(ConditionalLoginRequiredMixin, View):
         reset_key = request.POST.get('reset')
         if reset_key in plugin_settings.BY_KEY:
             plugin_settings.reset(reset_key, user=request.user)
-            messages.success(request, _('{setting} now follows configuration.py.').format(
+            messages.success(request, _('{setting} now uses the value from configuration.py.').format(
                 setting=plugin_settings.BY_KEY[reset_key].label,
             ))
             return redirect(self._tab_url(tab))
@@ -448,5 +448,5 @@ class SettingsView(ConditionalLoginRequiredMixin, View):
             return self._render(request, tab, form)
         for key, value in form.stored_values().items():
             plugin_settings.save(key, value, user=request.user)
-        messages.success(request, _('{tab} settings saved.').format(tab=tab.label))
+        messages.success(request, _('The {tab} settings were saved.').format(tab=tab.label))
         return redirect(self._tab_url(tab))

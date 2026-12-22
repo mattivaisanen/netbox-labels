@@ -36,7 +36,7 @@ def public_object_types():
 class LabelTemplateForm(NetBoxModelForm):
     object_types = ContentTypeMultipleChoiceField(
         queryset=public_object_types(), required=False, label=_('Object types'),
-        help_text=_('The kinds of objects this template prints labels for.'),
+        help_text=_('This template can print labels for objects of these types.'),
     )
     logo = DynamicModelChoiceField(queryset=LabelLogo.objects.all(), required=False, label=_('Logo'))
     # Written by the visual editor below the form; never typed by hand.
@@ -77,7 +77,7 @@ class LabelTemplateBulkEditForm(NetBoxModelBulkEditForm):
 class LabelTemplateImportForm(NetBoxModelImportForm):
     object_types = CSVMultipleContentTypeField(
         queryset=public_object_types(), required=False, label=_('Object types'),
-        help_text=_('One or more object types, such as dcim.device,dcim.rack.'),
+        help_text=_('One or more object types separated by commas, for example dcim.device,dcim.rack.'),
     )
     logo = CSVModelChoiceField(
         queryset=LabelLogo.objects.all(), required=False, to_field_name='name', label=_('Logo'),
@@ -96,7 +96,7 @@ class LabelTemplateImportForm(NetBoxModelImportForm):
 class LabelLogoForm(NetBoxModelForm):
     upload = forms.FileField(
         required=False, label=_('Image file'),
-        help_text=_('PNG, JPEG, WebP or SVG. SVG and black-and-white images print sharpest.'),
+        help_text=_('PNG, JPEG, WebP or SVG. SVG files and black and white images have the best print quality.'),
         widget=forms.ClearableFileInput(attrs={'accept': '.png,.jpg,.jpeg,.webp,.svg'}),
     )
 
@@ -112,7 +112,7 @@ class LabelLogoForm(NetBoxModelForm):
         upload = self.cleaned_data.get('upload')
         if upload is None:
             if not self.instance.pk:
-                raise forms.ValidationError(_('Choose an image file.'))
+                raise forms.ValidationError(_('Select an image file.'))
             return None
 
         # Before reading it: a file far too large never gets into memory.
@@ -183,12 +183,12 @@ class BulkPrintForm(forms.Form):
     )
     template = forms.ModelChoiceField(
         queryset=LabelTemplate.objects.none(), required=False, label=_('Label template'),
-        empty_label=_('First one'), help_text=_('Can also be changed on the print page.'),
+        empty_label=_('First template in the list'), help_text=_('You can also change the template on the print page.'),
     )
 
     fieldsets = (
-        FieldSet('site_id', 'location_id', 'rack_id', name=_('Where')),
-        FieldSet('role_id', 'device_type_id', 'status', 'tenant_id', 'tag', name=_('What')),
+        FieldSet('site_id', 'location_id', 'rack_id', name=_('Location')),
+        FieldSet('role_id', 'device_type_id', 'status', 'tenant_id', 'tag', name=_('Device')),
         FieldSet('template', name=_('Label')),
     )
 
@@ -264,6 +264,6 @@ def _valid_models(value):
             unknown.append(label)
     if unknown:
         raise forms.ValidationError(
-            _('Unknown object type: %(labels)s. Use app_label.model, such as dcim.device.'),
+            _('Unknown object types: %(labels)s. Use the format app_label.model, for example dcim.device.'),
             params={'labels': ', '.join(unknown)},
         )

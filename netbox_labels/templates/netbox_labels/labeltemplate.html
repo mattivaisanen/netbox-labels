@@ -49,7 +49,7 @@
       </h2>
       <div class="nbl-preview-card" id="nbl-preview"></div>
       {% if not sample_object %}
-        <div class="card-footer text-secondary small">{% trans "Shown with the fields as typed: there is no object of this template's types to fill them in with." %}</div>
+        <div class="card-footer text-secondary small">{% trans "The preview shows field names because NetBox has no objects of the types in this template." %}</div>
       {% endif %}
     </div>
     {% include 'inc/panels/custom_fields.html' %}

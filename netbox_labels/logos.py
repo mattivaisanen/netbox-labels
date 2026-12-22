@@ -57,7 +57,7 @@ def check_size(size):
 def check(mime, content):
     """Raises ValidationError unless `content` is an image file of an accepted type and size."""
     if mime not in TYPES:
-        raise ValidationError(_('Use a PNG, JPEG, WebP or SVG file.'))
+        raise ValidationError(_('The file must be a PNG, JPEG, WebP or SVG image.'))
     check_size(len(content))
     kind, signatures = TYPES[mime]
     if content[:200].lstrip().startswith(signatures):
