@@ -12,16 +12,30 @@ dots: {name}, {serial}, {site.name}, {device_type.manufacturer},
     {cf.<name>}    a custom field
     {tags}         the object's tags, comma separated
 
+IP addresses print without their mask: {primary_ip} is "10.0.0.1", not
+"10.0.0.1/24". Prefixes keep theirs.
+
 Only model fields are followed, never methods or private attributes, so a
 template can't reach anything the object's page wouldn't show. A
 placeholder that names nothing prints as empty text.
+
+Text in square brackets between two placeholders is a separator that only
+prints when there is a value on both sides of it:
+
+    {asset_tag}[ | ]{serial}   ->  "AT-1 | SN123", "AT-1" or "SN123"
+
+Separators chain, so {a}[, ]{b}[, ]{c} joins whichever values are there.
+Brackets anywhere else are printed as typed.
 """
 import re
 
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 
-PLACEHOLDER = re.compile(r'\{([A-Za-z0-9_.]+)\}')
+# Placeholders joined by [separators], {a}[ | ]{b}[, ]{c}, or a lone placeholder.
+# Both are filled in one pass, so a value that contains braces is never read again.
+FIELDS = re.compile(r'\{[A-Za-z0-9_.]+\}(?:\[[^\[\]{}]*\]\{[A-Za-z0-9_.]+\})*')
+FIELDS_PART = re.compile(r'\[([^\[\]{}]*)\]|\{([A-Za-z0-9_.]+)\}')
 
 # Relations followed at most this deep: {rack.location.site.region.name}.
 MAX_DEPTH = 5
@@ -61,10 +75,23 @@ def shorten(address):
     return address
 
 
+def _is_ip_address(obj):
+    """True for NetBox's IP address model (ipam.IPAddress)."""
+    return isinstance(obj, models.Model) and obj._meta.label_lower == 'ipam.ipaddress'
+
+
+def _without_mask(address):
+    """"10.0.0.1/24" as "10.0.0.1"; the address field is a netaddr IPNetwork."""
+    ip = getattr(address, 'ip', None)
+    return str(ip) if ip is not None else str(address).split('/')[0]
+
+
 def _text(value):
     """A field value as label text."""
     if value is None:
         return ''
+    if _is_ip_address(value):
+        return _without_mask(value.address)
     if isinstance(value, bool):
         return 'Yes' if value else 'No'
     if isinstance(value, (list, tuple)):
@@ -119,6 +146,9 @@ def resolve_path(obj, path, request=None):
     for part in parts:
         if not isinstance(value, models.Model):
             return ''
+        if part == 'address' and _is_ip_address(value):
+            # {primary_ip.address}, or {address} on an IP address's own label.
+            return _without_mask(value.address)
         value = _field_value(value, part)
         if value is None:
             return ''
@@ -134,11 +164,20 @@ def resolve(text, obj, request=None):
     values = []
 
     def fill(match):
-        value = resolve_path(obj, match.group(1), request)
-        values.append(value)
-        return value
+        # Walk "{a}[sep]{b}[sep]{c}" in order. A separator is held back and
+        # only printed once there is a value both before and after it.
+        result, separator = '', ''
+        for part in FIELDS_PART.finditer(match.group(0)):
+            if part.group(2) is None:
+                separator = part.group(1)
+                continue
+            value = resolve_path(obj, part.group(2), request)
+            values.append(value)
+            if value.strip():
+                result += (separator if result else '') + value
+        return result
 
-    result = PLACEHOLDER.sub(fill, text)
+    result = FIELDS.sub(fill, text)
     if values and not any(value.strip() for value in values):
         return ''
     return result

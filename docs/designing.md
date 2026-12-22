@@ -80,11 +80,20 @@ the object's values:
 | `{cf.inventory_code}` | A custom field |
 | `{tags}` | The object's tags |
 
+IP addresses print without their mask: `{primary_ip4}` gives "192.0.2.10"
+rather than "192.0.2.10/24".
+
 **Insert field** lists the fields of the type being previewed.
 
 When every field in a text is empty for an object, the whole text is left
 off its label. `Bay {position}` prints nothing for an object with no
 position, rather than a lone "Bay".
+
+To put a separator between two fields only when both have a value, write
+it in square brackets between them, with no space outside the brackets:
+`{site}[ / ]{rack}` prints "Site A / R1", or just one of them when the
+other is empty. Separators can chain: `{a}[, ]{b}[, ]{c}` lists whichever
+of the three are set. Brackets anywhere else print as typed.
 
 Text options:
 
