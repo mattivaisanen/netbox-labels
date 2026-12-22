@@ -20,9 +20,9 @@ page in NetBox when scanned.
 - **Texts with fields** such as `{name}`, `{serial}` or `{site.name}`,
   filled in per object and shrunk to fit their box. A text whose fields are
   all empty is left off the label.
-- **Short QR codes**: the link is written without `https://`, `www.` and
-  the trailing slash, so the code has fewer, larger dots and scans more
-  easily from small labels.
+- **Short QR codes**: the link is written without `www.` and the trailing
+  slash, so the code has fewer, larger dots and scans more easily from small
+  labels. It can also leave out `https://`.
 - **Logos** uploaded once (PNG, JPEG, WebP or SVG) and picked per template.
 - **Print Label** on every object page and **Print Labels** above every
   object list, for the object types a template is for.

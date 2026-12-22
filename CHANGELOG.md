@@ -14,6 +14,9 @@ New:
 
 Changed:
 
+- QR codes keep `https://` on new installs, so that every phone sees a link.
+  Installs from before 0.2.0 print the same codes as today. Change it with
+  `qr_strip_scheme` or on the Settings page.
 - Fields of related objects, such as `{site.name}`, follow NetBox's view
   permissions. **Labels can lose text:** a field prints empty for users who
   may not view the related object. Grant them view permission to print it.

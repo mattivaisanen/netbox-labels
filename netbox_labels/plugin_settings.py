@@ -87,7 +87,8 @@ SETTINGS = (
     ),
     Setting(
         'qr_strip_scheme', _('Leave out https://'),
-        _('Phones open the link without it. A shorter link gives a QR code with fewer, larger dots.'),
+        _('A shorter link gives a QR code with fewer, larger dots, but some phones then show plain text instead of '
+          'a link, most often for internal names and IP addresses.'),
         KIND_BOOL,
     ),
     Setting(
@@ -135,13 +136,18 @@ TABS = (
 
 TAB_BY_SLUG = {tab.slug: tab for tab in TABS}
 
+#: A PluginSetting row that migration 0003 leaves on installs made with 0.2.0
+#: or later. Without it, QR codes leave out https:// as they did before.
+NEW_INSTALL = 'installed_since_0_2_0'
+
 #: Whether the PluginSetting table exists yet (code can run before `migrate`).
 _table_ready = False
 
 
 def config_value(key, default=None):
     """The configuration.py value (or the plugin default)."""
-    return get_plugin_config(APP, key, default)
+    value = get_plugin_config(APP, key, default)
+    return plugin_default(key) if value is None and key == 'qr_strip_scheme' else value
 
 
 def _load():
@@ -150,7 +156,7 @@ def _load():
         if PluginSetting._meta.db_table not in connection.introspection.table_names():
             return {}
         _table_ready = True
-    return dict(PluginSetting.objects.filter(key__in=BY_KEY).values_list('key', 'value'))
+    return dict(PluginSetting.objects.filter(key__in=[*BY_KEY, NEW_INSTALL]).values_list('key', 'value'))
 
 
 def saved_values():
@@ -196,6 +202,8 @@ def max_logo_kb():
 
 def plugin_default(key):
     """The plugin's own default (default_settings in __init__.py)."""
+    if key == 'qr_strip_scheme':
+        return NEW_INSTALL not in saved_values()
     return apps.get_app_config(APP).default_settings.get(key)
 
 

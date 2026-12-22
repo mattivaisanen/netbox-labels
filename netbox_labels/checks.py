@@ -32,7 +32,7 @@ def _is_bool(value):
 # Setting -> (test for a right value, what it should be).
 RULES = {
     'netbox_url': (lambda value: isinstance(value, str), "text, such as 'https://netbox.example.com'"),
-    'qr_strip_scheme': (_is_bool, 'True or False'),
+    'qr_strip_scheme': (lambda value: value is None or _is_bool(value), 'True or False'),
     'qr_strip_www': (_is_bool, 'True or False'),
     'qr_strip_trailing_slash': (_is_bool, 'True or False'),
     'qr_error_correction': (lambda value: value in ('L', 'M', 'Q', 'H'), "'L', 'M', 'Q' or 'H'"),

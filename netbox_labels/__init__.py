@@ -26,9 +26,10 @@ class NetBoxLabelsConfig(PluginConfig):
         # opens the print page.
         'netbox_url': '',
         # Shorter QR codes. A shorter text gives a smaller QR code with
-        # bigger dots, which scans more reliably on a small label. Phone
-        # cameras still open "netbox.example.com/dcim/devices/7" as a link.
-        'qr_strip_scheme': True,         # drop https:// and http://
+        # bigger dots, which scans more reliably on a small label.
+        # Drop https:// and http://. None: only on installs from before
+        # 0.2.0, so that their labels keep the same codes.
+        'qr_strip_scheme': None,
         'qr_strip_www': True,            # drop a leading www.
         'qr_strip_trailing_slash': True,  # NetBox redirects /devices/7 to /devices/7/
         # QR error correction: L (7 %), M (15 %), Q (25 %) or H (30 %). L

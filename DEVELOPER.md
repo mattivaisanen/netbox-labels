@@ -87,7 +87,9 @@ to `editor_text.py` too; a test compares them.
 ## QR text
 
 `placeholders.qr_text()` is `netbox_url` (or the request's address) plus
-the object's `get_absolute_url()`, then `shorten()`. NetBox's
+the object's `get_absolute_url()`, then `shorten()`. New installs keep
+`https://`: migration 0003 leaves a mark on them (`NEW_INSTALL` in
+`plugin_settings.py`), which installs from before 0.2.0 do not have. NetBox's
 `CommonMiddleware` redirects a GET without the trailing slash, so it can be
 dropped.
 

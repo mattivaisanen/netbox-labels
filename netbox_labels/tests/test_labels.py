@@ -19,7 +19,7 @@ from wireless.models import WirelessLAN
 
 from .. import NetBoxLabelsConfig, assets, editor_text, layout, logos, placeholders, plugin_settings
 from ..forms import LabelLogoForm
-from ..models import LabelLogo, LabelTemplate
+from ..models import LabelLogo, LabelTemplate, PluginSetting
 from .utils import grant, make_device, make_user
 
 PLUGIN_CONFIG = {'netbox_labels': {**NetBoxLabelsConfig.default_settings, 'netbox_url': 'https://www.netbox.example.com'}}
@@ -73,6 +73,9 @@ class PlaceholderTests(TestCase):
 
     @override_settings(PLUGINS_CONFIG=PLUGIN_CONFIG)
     def test_qr_text_is_short(self):
+        self.assertEqual(placeholders.qr_text(self.device), f'https://netbox.example.com/dcim/devices/{self.device.pk}')
+        # Installed before 0.2.0: the codes stay as they were.
+        PluginSetting.objects.filter(key=plugin_settings.NEW_INSTALL).delete()
         self.assertEqual(placeholders.qr_text(self.device), f'netbox.example.com/dcim/devices/{self.device.pk}')
 
 
@@ -170,12 +173,12 @@ class PageTests(TestCase):
     def test_settings_page_overrides_configuration(self):
         self.client.post(url('settings') + '?tab=qr', {
             'netbox_url': 'https://www.netbox.example.com', 'qr_strip_www': 'on', 'qr_strip_trailing_slash': 'on',
-            'qr_error_correction': 'M',
+            'qr_error_correction': 'M', 'qr_strip_scheme': 'on',
         })
-        self.assertEqual(placeholders.qr_text(self.device), f'https://netbox.example.com/dcim/devices/{self.device.pk}')
+        self.assertEqual(placeholders.qr_text(self.device), f'netbox.example.com/dcim/devices/{self.device.pk}')
         self.assertEqual(plugin_settings.source('qr_error_correction'), 'saved')
         self.client.post(url('settings') + '?tab=qr', {'reset': 'qr_strip_scheme'})
-        self.assertEqual(placeholders.qr_text(self.device), f'netbox.example.com/dcim/devices/{self.device.pk}')
+        self.assertEqual(placeholders.qr_text(self.device), f'https://netbox.example.com/dcim/devices/{self.device.pk}')
 
     def test_preview_data(self):
         response = self.client.get(url('preview_data'), {'object_type': 'dcim.device', 'text': '{site}'})
