@@ -72,44 +72,46 @@ class Setting:
 
 #: QR error correction levels. The first is the default.
 ERROR_CORRECTION_CHOICES = (
-    ('L', _('L: smallest code, survives 7 % damage')),
-    ('M', _('M: survives 15 % damage')),
-    ('Q', _('Q: survives 25 % damage')),
-    ('H', _('H: largest code, survives 30 % damage')),
+    ('L', _('L: smallest code, can be read with up to 7% damage')),
+    ('M', _('M: can be read with up to 15% damage')),
+    ('Q', _('Q: can be read with up to 25% damage')),
+    ('H', _('H: largest code, can be read with up to 30% damage')),
 )
 
 SETTINGS = (
     Setting(
         'netbox_url', _('NetBox address'),
-        _("NetBox's address as people reach it, such as https://netbox.example.com. QR codes link to it. "
-          'Empty: the address the print page was opened with.'),
+        _('The address that users enter to open NetBox, for example https://netbox.example.com. QR codes '
+          'link to this address. Leave blank to use the address from which the print page was opened.'),
         KIND_TEXT,
     ),
     Setting(
-        'qr_strip_scheme', _('Leave out https://'),
-        _('A shorter link gives a QR code with fewer, larger dots, but some phones then show plain text instead of '
-          'a link, most often for internal names and IP addresses.'),
+        'qr_strip_scheme', _('Remove https://'),
+        _('A shorter link makes a QR code that is easier to scan. However, some phones then show the link as '
+          'plain text, especially for internal names and IP addresses.'),
         KIND_BOOL,
     ),
     Setting(
-        'qr_strip_www', _('Leave out www.'),
-        _('Drop a leading www. from the address.'),
+        'qr_strip_www', _('Remove www.'),
+        _('Remove www. from the start of the address.'),
         KIND_BOOL,
     ),
     Setting(
-        'qr_strip_trailing_slash', _('Leave out the last /'),
-        _('NetBox adds it back with a redirect.'),
+        'qr_strip_trailing_slash', _('Remove the last /'),
+        _('The link still works, because NetBox redirects to the full address.'),
         KIND_BOOL,
     ),
     Setting(
         'qr_error_correction', _('Error correction'),
-        _('How much of a QR code can be scratched or dirty and still scan. Higher levels make denser codes.'),
+        _('How much of a QR code can be damaged or dirty before it can no longer be read. Higher levels make '
+          'larger codes with more dots.'),
         KIND_CHOICE, choices=ERROR_CORRECTION_CHOICES,
     ),
     Setting(
-        'button_models', _('Print buttons on'),
-        _('Object types whose pages and lists get the Print Label buttons, as app_label.model separated by '
-          'commas, such as dcim.device, dcim.rack. Empty: every type some template is for.'),
+        'button_models', _('Object types with print buttons'),
+        _('The pages and lists of these object types show the Print Label buttons. Use the format '
+          'app_label.model, separated by commas, for example dcim.device, dcim.rack. Leave blank to show the '
+          'buttons for all object types that have a template.'),
         KIND_MODELS,
     ),
 )
@@ -130,7 +132,8 @@ class Tab:
 TABS = (
     Tab('qr', _('QR Codes'), (
         'netbox_url', 'qr_strip_scheme', 'qr_strip_www', 'qr_strip_trailing_slash', 'qr_error_correction',
-    ), _('Changes apply to every label printed from now on. Labels already on things keep their old code.')),
+    ), _('Changes apply to all labels that you print from now on. Labels that are already printed do not '
+         'change.')),
     Tab('buttons', _('Print Buttons'), ('button_models',)),
 )
 

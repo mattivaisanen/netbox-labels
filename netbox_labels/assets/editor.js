@@ -193,7 +193,7 @@
     RATIOS.forEach(function (ratio) {
       self.ratioButtons.appendChild(h('button', {
         type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-ratio': ratio[0] / ratio[1],
-        title: t('Make the label {ratio}, keeping its width', {ratio: ratio[0] + ':' + ratio[1]}),
+        title: t('Change the label to {ratio} and keep its width', {ratio: ratio[0] + ':' + ratio[1]}),
         text: ratio[0] + ':' + ratio[1], onclick: function () { self.setRatio(ratio[0] / ratio[1]); }
       }));
     });
@@ -202,21 +202,21 @@
     this.heightInput = h('input', {type: 'number', class: 'form-control form-control-sm nbl-num', min: 5, max: 500,
       step: 0.5, title: t('Label height (mm)'), onchange: function () { self.setSize(self.state.width, Number(this.value)); }});
     this.marginInput = h('input', {type: 'number', class: 'form-control form-control-sm nbl-num', min: 0, max: 20,
-      step: 0.5, title: t('Margin (mm): the dashed line elements snap to'), onchange: function () {
+      step: 0.5, title: t('Margin (mm). Elements snap to the dashed line'), onchange: function () {
         self.remember(); self.state.margin = Math.max(0, Number(this.value) || 0); self.changed(true);
       }});
     var stock = h('select', {class: 'form-select form-select-sm nbl-stock', title: t('Common label sizes'), onchange: function () {
       var picked = STOCK[Number(this.value)];
       if (picked) { self.setSize(picked[1], picked[2]); }
       this.value = '';
-    }}, [h('option', {value: '', text: t('Stock…')})].concat(STOCK.map(function (item, index) {
+    }}, [h('option', {value: '', text: t('Standard sizes…')})].concat(STOCK.map(function (item, index) {
       return h('option', {value: index, text: item[0]});
     })));
 
     this.zoomLabel = h('span', {class: 'nbl-zoom-label'});
-    this.snapButton = button('mdi-magnet', t('Snap to edges, centres and other elements (hold Alt to turn off while dragging)'),
+    this.snapButton = button('mdi-magnet', t('Snap to edges, centers and other elements (hold Alt while dragging to turn this off)'),
       function () { self.snap = !self.snap; self.renderToolbarState(); }, 'nbl-toggle');
-    this.gridButton = button('mdi-grid', t('Show the 1 mm grid; snap to 0.5 mm'),
+    this.gridButton = button('mdi-grid', t('Show a 1 mm grid and snap to 0.5 mm'),
       function () { self.showGrid = !self.showGrid; self.render(); }, 'nbl-toggle');
     this.undoButton = button('mdi-undo', t('Undo (Ctrl+Z)'), function () { self.undo(); });
     this.redoButton = button('mdi-redo', t('Redo (Ctrl+Shift+Z)'), function () { self.redo(); });
@@ -229,13 +229,13 @@
       h('div', {class: 'nbl-group'}, [
         h('span', {class: 'nbl-group-label', text: t('Align')}),
         button('mdi-format-horizontal-align-left', t('Align left edges'), function () { self.align('left'); }),
-        button('mdi-format-horizontal-align-center', t('Align horizontal centres'), function () { self.align('hcenter'); }),
+        button('mdi-format-horizontal-align-center', t('Align horizontal centers'), function () { self.align('hcenter'); }),
         button('mdi-format-horizontal-align-right', t('Align right edges'), function () { self.align('right'); }),
         button('mdi-format-vertical-align-top', t('Align top edges'), function () { self.align('top'); }),
-        button('mdi-format-vertical-align-center', t('Align vertical centres'), function () { self.align('vcenter'); }),
+        button('mdi-format-vertical-align-center', t('Align vertical centers'), function () { self.align('vcenter'); }),
         button('mdi-format-vertical-align-bottom', t('Align bottom edges'), function () { self.align('bottom'); }),
-        button('mdi-distribute-horizontal-center', t('Space evenly across'), function () { self.distribute('x'); }),
-        button('mdi-distribute-vertical-center', t('Space evenly down'), function () { self.distribute('y'); }),
+        button('mdi-distribute-horizontal-center', t('Distribute horizontally'), function () { self.distribute('x'); }),
+        button('mdi-distribute-vertical-center', t('Distribute vertically'), function () { self.distribute('y'); }),
         button('mdi-arrow-expand-horizontal', t('Make the same width'), function () { self.sameSize('w'); }),
         button('mdi-arrow-expand-vertical', t('Make the same height'), function () { self.sameSize('h'); })
       ]),
@@ -270,14 +270,14 @@
     // Preview bar under the canvas.
     this.typeSelect = h('select', {class: 'form-select form-select-sm', title: t('Object type to preview with'),
       onchange: function () { self.preview.type = this.value; self.preview.pk = ''; self.fetchPreview(true); }});
-    this.objectSearch = h('input', {type: 'search', class: 'form-control form-control-sm', placeholder: t('Find an object to preview…'),
+    this.objectSearch = h('input', {type: 'search', class: 'form-control form-control-sm', placeholder: t('Select an object to preview…'),
       oninput: function () { self.searchObjects(this.value); }, onfocus: function () { self.searchObjects(this.value); }});
     this.objectResults = h('div', {class: 'nbl-results dropdown-menu'});
     this.modeButtons = h('div', {class: 'btn-group', role: 'group'}, [
       h('button', {type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-mode': 'preview', text: t('Preview'),
-        title: t('Show the label filled in for an object'), onclick: function () { self.mode = 'preview'; self.render(); }}),
+        title: t('Show the label with the values of an object'), onclick: function () { self.mode = 'preview'; self.render(); }}),
       h('button', {type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-mode': 'fields', text: t('Fields'),
-        title: t('Show the {fields} as typed'), onclick: function () { self.mode = 'fields'; self.render(); }})
+        title: t('Show the field names instead of the values'), onclick: function () { self.mode = 'fields'; self.render(); }})
     ]);
     this.previewName = h('span', {class: 'nbl-preview-name text-secondary'});
     var previewBar = h('div', {class: 'nbl-previewbar'}, [
@@ -655,7 +655,7 @@
     var self = this;
     this.layers.innerHTML = '';
     if (!this.state.elements.length) {
-      this.layers.appendChild(h('div', {class: 'list-group-item text-secondary small', text: t('No elements yet. Add one from the toolbar.')}));
+      this.layers.appendChild(h('div', {class: 'list-group-item text-secondary small', text: t('There are no elements yet. Add one from the toolbar.')}));
       return;
     }
     // Topmost first, as in drawing programs.
@@ -704,14 +704,14 @@
 
     if (!items.length) {
       this.props.appendChild(h('div', {class: 'text-secondary small'}, [
-        h('p', {text: t('Select an element to change it, or add one from the toolbar.')}),
-        h('p', {class: 'mb-0', text: t('Drag to move, drag a corner to resize. Elements snap to the label’s edges, its centre, the margin and each other; hold Alt to place freely. Shift+click selects several to align them.')})
+        h('p', {text: t('Select an element to edit it, or add a new one from the toolbar.')}),
+        h('p', {class: 'mb-0', text: t('Drag an element to move it, or drag a corner to change its size. Elements snap to the edges and center of the label, to the margin and to each other. Hold Alt to turn this off. Shift-click to select several elements and align them.')})
       ]));
       return;
     }
     if (items.length > 1) {
       this.props.appendChild(h('p', {class: 'small text-secondary', text:
-        t('{count} elements selected. Use Align in the toolbar to line them up, or the arrow keys to move them together.',
+        t('{count} elements selected. Use Align in the toolbar to align them, or use the arrow keys to move them together.',
           {count: items.length})}));
       return;
     }
@@ -792,10 +792,10 @@
       this.props.appendChild(row(t('Style'), h('div', {class: 'nbl-buttons'}, [
         h('div', {class: 'btn-group'}, [
           toggle('bold', 'mdi-format-bold', t('Bold')), toggle('italic', 'mdi-format-italic', t('Italic')),
-          toggle('upper', 'mdi-format-letter-case-upper', t('Capitals')), toggle('invert', 'mdi-invert-colors', t('White on black'))
+          toggle('upper', 'mdi-format-letter-case-upper', t('Uppercase')), toggle('invert', 'mdi-invert-colors', t('White on black'))
         ]),
         h('div', {class: 'btn-group'}, [
-          choice('align', 'left', 'mdi-format-align-left', t('Left')), choice('align', 'center', 'mdi-format-align-center', t('Centre')),
+          choice('align', 'left', 'mdi-format-align-left', t('Left')), choice('align', 'center', 'mdi-format-align-center', t('Center')),
           choice('align', 'right', 'mdi-format-align-right', t('Right'))
         ]),
         h('div', {class: 'btn-group'}, [
@@ -814,11 +814,11 @@
         ]);
       };
       this.props.appendChild(h('div', {class: 'nbl-checks'}, [
-        check('fit', t('Shrink to fit'), t('Make the text smaller until it fits the box')),
-        check('wrap', t('Wrap lines'), t('Break long text over several lines'))
+        check('fit', t('Shrink to fit'), t('Reduce the text size until the text fits in the box')),
+        check('wrap', t('Wrap lines'), t('Continue long text on the next line'))
       ]));
       this.props.appendChild(h('p', {class: 'small text-secondary mt-2 mb-0', text:
-        t('A text whose fields are all empty for an object is left off its label.')}));
+        t('If all fields of a text are empty for an object, the text is not printed on its label.')}));
     }
 
     if (element.type === 'logo') {
@@ -828,19 +828,19 @@
         }));
       };
       this.props.appendChild(h('div', {class: 'nbl-grid2'}, [
-        row(t('Horizontal'), place('align', [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']])),
+        row(t('Horizontal'), place('align', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']])),
         row(t('Vertical'), place('valign', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']]))
       ]));
       this.props.appendChild(h('p', {class: 'small text-secondary mt-2 mb-0', text: this.logo
-        ? t('Prints the template’s logo, scaled to fit without stretching.')
-        : t('Pick a logo in the Logo field above. Without one, this element prints nothing.')}));
+        ? t('Prints the logo of the template. The logo is scaled to fit and keeps its proportions.')
+        : t('Select a logo in the Logo field above. Without a logo, this element is not printed.')}));
     }
 
     if (element.type === 'qr') {
       var shown = this.preview.data ? this.preview.data.qr : SAMPLE_QR;
       this.props.appendChild(h('p', {class: 'small text-secondary mt-2 mb-0'}, [
         t('Opens the object in NetBox:') + ' ', h('code', {text: shown}), h('br', {}),
-        t('Leave 1–2 mm of white around it for reliable scanning.')
+        t('Leave 1–2 mm of empty space around the QR code, so that it is easy to scan.')
       ]));
     }
 
@@ -865,7 +865,7 @@
     var names = this.preview.blocked.map(function (name) { return '{' + name + '}'; })
       .filter(function (name) { return element.text.indexOf(name) !== -1; });
     this.blockedNote.textContent = names.length
-      ? t('Never printed, because the name looks like a password or key: {fields}', {fields: names.join(', ')}) : '';
+      ? t('These fields are never printed, because their names look like passwords or keys: {fields}', {fields: names.join(', ')}) : '';
     this.blockedNote.hidden = !names.length;
   };
 
@@ -1149,7 +1149,7 @@
           self.preview.blocked = result.blocked || [];
           self.renderBlocked();
           self.previewName.textContent = result.object
-            ? t('Previewing {object}', {object: result.object.display}) : t('No object of this type to preview with');
+            ? t('Preview: {object}', {object: result.object.display}) : t('There is no object of this type to preview');
           self.renderLabel();
           if (!hadSuggestions) { self.renderProps(); }
         })
@@ -1177,7 +1177,7 @@
             }}));
           });
           if (!(result.results || []).length) {
-            self.objectResults.appendChild(h('span', {class: 'dropdown-item-text text-secondary', text: t('Nothing found')}));
+            self.objectResults.appendChild(h('span', {class: 'dropdown-item-text text-secondary', text: t('No results found')}));
           }
           self.objectResults.classList.add('show');
         });

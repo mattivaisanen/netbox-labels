@@ -28,7 +28,7 @@
       </a>
     {% endif %}
     <button type="button" class="btn btn-outline-primary" id="nbl-download" {% if not labels %}disabled{% endif %}
-            title="{% trans "One SVG file per label; several labels come as a ZIP file" %}">
+            title="{% trans "One SVG file for each label. Several labels are downloaded as a ZIP file" %}">
       <i class="mdi mdi-download"></i> {% trans "Download SVG" %}
     </button>
     <button type="button" class="btn btn-primary" onclick="window.print()" {% if not labels %}disabled{% endif %}>
@@ -65,7 +65,7 @@
 
 {% if left_out %}
   <div class="alert alert-warning d-print-none" role="alert">
-    {% blocktrans %}Only the first {{ max_labels }} labels are shown. Print the rest separately.{% endblocktrans %}
+    {% blocktrans %}Only the first {{ max_labels }} labels are shown. Print the other labels separately.{% endblocktrans %}
   </div>
 {% endif %}
 
@@ -78,7 +78,7 @@
           <form method="{{ request.method|lower }}" action="{% url 'plugins:netbox_labels:print' %}" class="d-flex align-items-center gap-2">
             {% include 'netbox_labels/inc/print_selection.html' %}
             {% if template %}<input type="hidden" name="template" value="{{ template.pk }}">{% endif %}
-            <label for="nbl-copies" class="small text-secondary fw-normal">{% trans "Copies of Each" %}</label>
+            <label for="nbl-copies" class="small text-secondary fw-normal">{% trans "Copies of Each Label" %}</label>
             <input type="number" id="nbl-copies" name="copies" min="1" max="50" value="{{ copies }}"
                    class="form-control form-control-sm" style="width: 5rem;" onchange="this.form.submit()">
           </form>
@@ -87,17 +87,17 @@
       <div class="card-body nbl-sheet" id="nbl-labels">
         {% if not template %}
           <p class="text-secondary mb-0">
-            {% blocktrans with type=object_type %}No label template is set up for {{ type }} objects yet. Add a template, or open an existing one and tick this object type.{% endblocktrans %}
+            {% blocktrans with type=object_type %}There is no label template for {{ type }} objects yet. Add a template, or edit an existing template and select this object type.{% endblocktrans %}
           </p>
           {% if perms.netbox_labels.view_labeltemplate %}
             <a href="{% url 'plugins:netbox_labels:labeltemplate_list' %}" class="btn btn-primary mt-3 d-print-none">{% trans "Label Templates" %}</a>
           {% endif %}
         {% elif not labels %}
-          <p class="text-secondary mb-0">{% trans "No objects picked, or none you may view." %}</p>
+          <p class="text-secondary mb-0">{% trans "No objects are selected, or you do not have permission to view them." %}</p>
         {% endif %}
       </div>
       <div class="card-footer text-secondary small d-print-none">
-        {% trans "In the print dialog, pick the label printer, set margins to none and scale to 100 %. Each label prints on its own page." %}
+        {% trans "In the print dialog, select the label printer, set the margins to none and the scale to 100%. Each label is printed on its own page." %}
       </div>
     </div>
   </div>

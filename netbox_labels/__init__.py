@@ -11,8 +11,8 @@ class NetBoxLabelsConfig(PluginConfig):
     name = 'netbox_labels'
     verbose_name = 'Labels'
     description = (
-        'Design label templates in a visual editor and print labels, with or without QR codes, '
-        'for any NetBox object.'
+        'Design label templates in a visual editor and print labels for any NetBox object, with or without '
+        'QR codes.'
     )
     version = '0.2.0'
     author = 'Matti'

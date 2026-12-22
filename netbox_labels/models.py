@@ -73,7 +73,7 @@ class LabelTemplate(NetBoxModel):
     # button on an object's page offers the templates for its type.
     object_types = models.ManyToManyField(
         to='core.ObjectType', related_name='+', blank=True, verbose_name=_('object types'),
-        help_text=_('The kinds of objects this template prints labels for.'),
+        help_text=_('This template can print labels for objects of these types.'),
     )
     width = models.DecimalField(
         verbose_name=_('width (mm)'), max_digits=6, decimal_places=2, default=Decimal('50'),
@@ -85,7 +85,7 @@ class LabelTemplate(NetBoxModel):
     )
     logo = models.ForeignKey(
         to=LabelLogo, on_delete=models.SET_NULL, related_name='templates', blank=True, null=True,
-        verbose_name=_('logo'), help_text=_('Printed in the logo element of the layout.'),
+        verbose_name=_('logo'), help_text=_('The logo that is printed in the logo element of the layout.'),
     )
     # See layout.py.
     layout = models.JSONField(verbose_name=_('layout'), default=layout_module.empty)
