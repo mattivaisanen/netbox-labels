@@ -51,8 +51,9 @@ the container starts.
 | `netbox_labels.add_labeltemplate`, `change_labeltemplate` | Designing templates |
 | `netbox_labels.view_labellogo`, `add_labellogo` | Seeing and uploading logos |
 
-Printing also needs view permission on the objects being labelled. Labels
-are only filled in from objects the user may see.
+Printing also needs view permission on the objects being labelled, and on
+the related objects their fields come from: `{site.name}` on a device label
+needs permission to view the site. Fields the user may not view print empty.
 
 ## Upgrading
 

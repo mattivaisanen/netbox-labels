@@ -15,9 +15,10 @@ dots: {name}, {serial}, {site.name}, {device_type.manufacturer},
 IP addresses print without their mask: {primary_ip} is "10.0.0.1", not
 "10.0.0.1/24". Prefixes keep theirs.
 
-Only model fields are followed, never methods or private attributes, so a
-template can't reach anything the object's page wouldn't show. A
-placeholder that names nothing prints as empty text.
+Only model fields are followed, never methods or private attributes. Related
+objects are read with the permissions of the user making the request: one
+they may not view prints as empty text, as does a placeholder that names
+nothing.
 
 Text in square brackets between two placeholders is a separator that only
 prints when there is a value on both sides of it:
@@ -41,7 +42,15 @@ FIELDS_PART = re.compile(r'\[([^\[\]{}]*)\]|\{([A-Za-z0-9_.]+)\}')
 MAX_DEPTH = 5
 
 # Fields never printed, whatever the object: hashes, keys and the like.
-SECRET = re.compile(r'password|secret|token|key|hash', re.IGNORECASE)
+SECRET = re.compile(r'password|secret|token|key|hash|psk|plaintext|digest', re.IGNORECASE)
+
+# Related models NetBox shows to everyone who may view the object itself:
+# its tags, and the object types that say what a relation points to.
+ALWAYS_VIEWABLE = ('extras.tag', 'contenttypes.contenttype', 'core.objecttype')
+
+# Attribute on the request that remembers which related objects may be viewed,
+# so a print job checks a site shared by all its labels only once.
+_MEMO_ATTR = '_netbox_labels_viewable'
 
 
 def setting(name):
@@ -99,11 +108,38 @@ def _text(value):
     return str(value)
 
 
-def _field_value(obj, name):
+def _viewable(queryset, request):
+    """The objects in `queryset` the request's user may view; none without a request."""
+    meta = queryset.model._meta
+    if meta.label_lower in ALWAYS_VIEWABLE:
+        return queryset
+    user = getattr(request, 'user', None)
+    if hasattr(queryset, 'restrict'):
+        return queryset.restrict(user, 'view')
+    # Models outside NetBox's object permissions only have the plain permission.
+    allowed = user is not None and user.has_perm(f'{meta.app_label}.view_{meta.model_name}')
+    return queryset if allowed else queryset.none()
+
+
+def _may_view(obj, request):
+    """Whether the request's user may view the related object `obj`."""
+    memo = getattr(request, _MEMO_ATTR, None)
+    if memo is None:
+        memo = {}
+        if request is not None:
+            setattr(request, _MEMO_ATTR, memo)
+    key = (obj._meta.label_lower, obj.pk)
+    if key not in memo:
+        memo[key] = _viewable(type(obj)._default_manager.filter(pk=obj.pk), request).exists()
+    return memo[key]
+
+
+def _field_value(obj, name, request=None):
     """
     The value of the model field `name` on `obj`: a related object for a
     foreign key, a comma separated list for a many-to-many field, the label
-    of a choice. None when `name` is not a field.
+    of a choice. None when `name` is not a field, or when it leads to an
+    object the user may not view.
     """
     try:
         field = obj._meta.get_field(name)
@@ -113,17 +149,23 @@ def _field_value(obj, name):
         manager = getattr(obj, field.get_accessor_name() if field.auto_created else name, None)
         if manager is None:
             return None
-        return ', '.join(str(item) for item in manager.all()[:20])
+        return ', '.join(str(item) for item in _viewable(manager.all(), request)[:20])
     if getattr(field, 'choices', None):
         display = getattr(obj, f'get_{name}_display', None)
         if display is not None:
             return display()
     # GenericForeignKey and other virtual fields have no attname but can be read.
-    return getattr(obj, field.name, None)
+    value = getattr(obj, field.name, None)
+    if isinstance(value, models.Model) and not _may_view(value, request):
+        return None
+    return value
 
 
 def resolve_path(obj, path, request=None):
-    """The text of one placeholder, e.g. "site.name", for `obj`."""
+    """
+    The text of one placeholder, e.g. "site.name", for `obj`. The caller has
+    checked that the user may view `obj` itself.
+    """
     parts = path.split('.')
     if len(parts) > MAX_DEPTH + 1 or any(not part or part.startswith('_') or SECRET.search(part) for part in parts):
         return ''
@@ -149,7 +191,7 @@ def resolve_path(obj, path, request=None):
         if part == 'address' and _is_ip_address(value):
             # {primary_ip.address}, or {address} on an IP address's own label.
             return _without_mask(value.address)
-        value = _field_value(value, part)
+        value = _field_value(value, part, request)
         if value is None:
             return ''
     return _text(value)

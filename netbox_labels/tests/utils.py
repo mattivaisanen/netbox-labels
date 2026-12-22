@@ -1,9 +1,19 @@
+from core.models import ObjectType
 from dcim.models import Device, DeviceRole, DeviceType, Manufacturer, Site
-from users.models import User
+from users.models import ObjectPermission, User
 
 
 def make_user(username='admin', **fields):
     return User.objects.create_user(username=username, password='x', **fields)
+
+
+def grant(user, model, action='view', constraints=None):
+    """Gives `user` an object permission on `model`."""
+    permission = ObjectPermission.objects.create(
+        name=f'{action} {model._meta.label_lower}', actions=[action], constraints=constraints,
+    )
+    permission.object_types.add(ObjectType.objects.get_for_model(model))
+    permission.users.add(user)
 
 
 def make_device(name='edge-1', **fields):

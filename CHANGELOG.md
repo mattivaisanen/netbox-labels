@@ -26,3 +26,9 @@ First test build.
 - Conditional separators between fields, `{asset_tag}[ | ]{serial}`,
   printed only when both fields have a value.
 - IP addresses on labels print without the mask.
+- Fields of related objects, such as `{site.name}`, follow NetBox's view
+  permissions. **Labels can lose text:** a field prints empty for users who
+  may not view the related object. Grant them view permission to print it.
+- Wireless pre-shared keys never print. This also leaves out custom fields
+  with `psk`, `plaintext` or `digest` in their name.
+- The editor's live preview needs permission to add or change templates.
