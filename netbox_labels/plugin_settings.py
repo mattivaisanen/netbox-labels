@@ -14,12 +14,13 @@ process, without a restart.
 from dataclasses import dataclass, field
 
 from django.apps import apps
-from django.db import connection
+from django.db import connection, transaction
 from django.utils.translation import gettext_lazy as _
 
 from netbox.context import current_request
 from netbox.plugins.utils import get_plugin_config
 
+from . import changelog
 from .models import PluginSetting
 
 APP = 'netbox_labels'
@@ -66,7 +67,7 @@ class Setting:
             return value if value in keys else keys[0]
         if self.kind == KIND_MODELS:
             return ', '.join(model_labels(value))
-        return (value or '').strip()
+        return str(value or '').strip()
 
 
 #: QR error correction levels. The first is the default.
@@ -180,7 +181,17 @@ def get_setting(key, default=None):
         saved = saved_values()
         if key in saved:
             return saved[key]
+        # A wrong value in configuration.py becomes a usable one; see checks.py.
+        return BY_KEY[key].normalize(config_value(key, default))
     return config_value(key, default)
+
+
+def max_logo_kb():
+    """The largest logo accepted, in kilobytes; the default when set to nonsense."""
+    value = config_value('max_logo_kb')
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+        return plugin_default('max_logo_kb')
+    return int(value)
 
 
 def plugin_default(key):
@@ -203,15 +214,24 @@ def save(key, value, user=None):
     configuration.py's. Returns True if a value is now saved."""
     setting = BY_KEY[key]
     if setting.normalize(value) == setting.normalize(config_value(key)):
-        reset(key)
+        reset(key, user=user)
         return False
-    PluginSetting.objects.update_or_create(key=key, defaults={'value': value, 'updated_by': user})
+    before = PluginSetting.objects.filter(key=key).first()
+    if before is not None and before.value == value:
+        return True  # Unchanged: keep who saved it and when, and log nothing.
+    with transaction.atomic():
+        row, _created = PluginSetting.objects.update_or_create(key=key, defaults={'value': value, 'updated_by': user})
+        changelog.record(row, user, before=before.value if before else None, after=value, created=before is None)
     forget_request_values()
     return True
 
 
-def reset(key):
+def reset(key, user=None):
     """Go back to the configuration.py value."""
-    deleted, _rows = PluginSetting.objects.filter(key=key).delete()
+    with transaction.atomic():
+        row = PluginSetting.objects.filter(key=key).first()
+        if row is not None:
+            changelog.record(row, user, before=row.value, after=None)
+            row.delete()
     forget_request_values()
-    return bool(deleted)
+    return row is not None

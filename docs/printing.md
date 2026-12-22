@@ -8,8 +8,8 @@ the object's type it opens a menu. The print page opens in a new tab.
 ## Many objects
 
 Above an object list, tick the rows, then pick a template under **Print
-labels**. Up to 500 labels print in one go; filter the list to narrow it
-down.
+labels**. Up to 500 labels print in one go. With more rows ticked, the print
+page shows the first 500 and says so.
 
 ## All devices of a kind
 

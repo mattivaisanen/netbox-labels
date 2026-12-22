@@ -1,20 +1,25 @@
+import base64
 import json
+import os
+import re
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from core.models import ObjectType
+from core.models import ObjectChange, ObjectType
 from dcim.models import Device, DeviceRole, Interface, Site
-from extras.models import Tag
+from extras.models import CustomField, CustomFieldChoiceSet, Tag
 from ipam.models import IPAddress
 from users.models import User
 from wireless.models import WirelessLAN
 
-from .. import NetBoxLabelsConfig, layout, placeholders, plugin_settings
+from .. import NetBoxLabelsConfig, assets, editor_text, layout, logos, placeholders, plugin_settings
 from ..forms import LabelLogoForm
-from ..models import LabelTemplate
+from ..models import LabelLogo, LabelTemplate
 from .utils import grant, make_device, make_user
 
 PLUGIN_CONFIG = {'netbox_labels': {**NetBoxLabelsConfig.default_settings, 'netbox_url': 'https://www.netbox.example.com'}}
@@ -123,6 +128,8 @@ class LayoutTests(TestCase):
     def test_unknown_type_is_refused(self):
         with self.assertRaises(ValidationError):
             layout.clean({'elements': [{'type': 'video'}]}, 50, 25)
+        with self.assertRaises(ValidationError):
+            layout.clean({'elements': [{'type': ['text']}]}, 50, 25)
 
 
 class PageTests(TestCase):
@@ -148,6 +155,7 @@ class PageTests(TestCase):
     def test_print_button_and_page(self):
         response = self.client.get(reverse('dcim:device', args=[self.device.pk]))
         self.assertContains(response, 'Print label')
+        self.assertContains(self.client.get(reverse('dcim:device_list')), 'Print labels')
         response = self.client.get(url('print') + f'?object_type=dcim.device&pk={self.device.pk}')
         self.assertContains(response, '"{name}": "edge-1"')
         self.assertContains(response, 'Download SVG')
@@ -179,6 +187,80 @@ class PageTests(TestCase):
         self.assertEqual(stored['text'], '{name}')
 
 
+    def test_bad_input_is_not_a_server_error(self):
+        for name, query in [
+            ('print', {'object_type': 'dcim.device', 'pk': '²', 'template': '²'}),
+            ('print', {'object_type': 'dcim.device', 'pk': '9' * 30}),
+            ('preview_data', {'object_type': 'dcim.device', 'pk': '9' * 30}),
+            ('object_search', {'object_type': 'dcim.device', 'q': '²'}),
+            ('bulk_print', {'show': 1, 'site_id': 'x'}),
+        ]:
+            with self.subTest(name=name, query=query):
+                self.assertEqual(self.client.get(url(name), query).status_code, 200)
+        # A type without a page of its own.
+        response = self.client.get(url('preview_data'), {'object_type': 'contenttypes.contenttype'})
+        self.assertEqual(response.status_code, 404)
+
+    def test_setting_changes_are_logged(self):
+        self.client.post(url('settings') + '?tab=buttons', {'button_models': 'dcim.rack'})
+        self.client.post(url('settings') + '?tab=buttons', {'reset': 'button_models'})
+        changes = ObjectChange.objects.filter(object_repr='button_models').order_by('time')
+        self.assertEqual([change.action for change in changes], ['create', 'delete'])
+        self.assertEqual(changes[0].postchange_data['value'], 'dcim.rack')
+        self.assertEqual(self.client.get(reverse('core:objectchange_list')).status_code, 200)
+        self.assertEqual(self.client.get(changes[0].get_absolute_url()).status_code, 200)
+
+
+class CustomFieldTests(TestCase):
+    def test_values_print_as_netbox_shows_them(self):
+        choices = CustomFieldChoiceSet.objects.create(name='Colours', extra_choices=[['r', 'Red'], ['b', 'Blue']])
+        device_type = ObjectType.objects.get_for_model(Device)
+        for name, field_type, extra in [
+            ('colour', 'select', {'choice_set': choices}),
+            ('home', 'object', {'related_object_type': ObjectType.objects.get_for_model(Site)}),
+            ('height', 'decimal', {}),
+        ]:
+            CustomField.objects.create(name=name, type=field_type, **extra).object_types.add(device_type)
+        device = make_device()
+        device.custom_field_data = {'colour': 'r', 'home': device.site.pk, 'height': 12.0}
+        device.save()
+        text = '{cf.colour}, {cf.home}, {cf.height}'
+        admin, viewer = make_user(is_superuser=True), make_user('viewer')
+        self.assertEqual(placeholders.resolve(text, device, request_by(admin)), 'Red, Site A, 12')
+        self.assertEqual(placeholders.resolve(text, device, request_by(viewer)), 'Red, , 12')
+
+
+class EditorTextTests(TestCase):
+    def test_every_text_of_the_editor_can_be_translated(self):
+        with open(os.path.join(assets.FOLDER, 'editor.js'), encoding='utf-8') as script:
+            used = set(re.findall(r"\bt\(\s*'([^']+)'", script.read()))
+        self.assertEqual(used - set(editor_text.TEXTS), set())
+
+
+class LogoTests(TestCase):
+    def test_api_checks_the_image_only_when_it_changes(self):
+        self.client.force_login(make_user(is_superuser=True))
+        image = 'data:image/png;base64,' + base64.b64encode(b'not really a png').decode()
+        address = '/api/plugins/labels/logos/'
+        response = self.client.post(address, {'name': 'Fake', 'image': image}, content_type='application/json')
+        self.assertEqual(response.status_code, 400)
+        # Stored before the check existed: can still be renamed.
+        logo = LabelLogo.objects.create(name='Old', image=image)
+        response = self.client.patch(f'{address}{logo.pk}/', {'name': 'New'}, content_type='application/json')
+        self.assertEqual(response.status_code, 200)
+
+    def test_logo_list_links_to_images_and_counts_templates(self):
+        self.client.force_login(make_user(is_superuser=True))
+        svg = '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+        logo = LabelLogo.objects.create(name='Mark', image=logos.to_data_uri('image/svg+xml', svg.encode()))
+        LabelTemplate.objects.create(name='With logo', logo=logo)
+        response = self.client.get(url('labellogo_list'))
+        self.assertNotContains(response, 'data:image/svg')
+        self.assertContains(response, f'?logo_id={logo.pk}">1</a>')
+        image = self.client.get(logo.image_url)
+        self.assertEqual((image.content.decode(), image['Content-Type']), (svg, 'image/svg+xml'))
+
+
 class LogoFormTests(TestCase):
     def test_renamed_file_is_refused(self):
         upload = SimpleUploadedFile('logo.png', b'not really a png', content_type='image/png')
@@ -203,10 +285,27 @@ class BulkPrintTests(TestCase):
     def test_filters_pick_the_devices(self):
         response = self.client.get(url('bulk_print'), {'show': 1, 'role_id': self.switches[0].role.pk})
         self.assertEqual(response.status_code, 302)
-        self.assertIn('object_type=dcim.device', response.url)
-        for device in self.switches:
-            self.assertIn(f'pk={device.pk}', response.url)
-        self.assertNotIn(f'pk={self.router.pk}&', response.url + '&')
+        # The print page gets the filters, not a list of IDs.
+        self.assertNotIn('pk=', response.url)
+        self.assertEqual(self.client.get(response.url).context['objects'], self.switches)
+
+    def test_print_page_takes_many_rows_as_post(self):
+        pks = [device.pk for device in reversed(self.switches)]
+        data = {'object_type': 'dcim.device', 'pk': ','.join(map(str, pks))}
+        response = self.client.post(url('print'), data)
+        self.assertEqual([device.pk for device in response.context['objects']], pks)
+
+    def test_print_page_queries_do_not_grow_with_the_labels(self):
+        template = LabelTemplate.objects.create(name='T', layout={'elements': [
+            {'type': 'text', 'x': 1, 'y': 1, 'w': 20, 'h': 8, 'text': '{site} {device_type.manufacturer} {tags}'},
+        ]})
+        template.object_types.add(ObjectType.objects.get_for_model(Device))
+        address = url('print') + '?object_type=dcim.device&pk='
+        self.client.get(address + str(self.router.pk))  # fills NetBox's own caches
+        with CaptureQueriesContext(connection) as one:
+            self.client.get(address + str(self.router.pk))
+        with self.assertNumQueries(len(one)):
+            self.client.get(address + ','.join(str(d.pk) for d in [self.router, *self.switches]))
 
     def test_no_match_stays_on_the_form(self):
         response = self.client.get(url('bulk_print'), {'show': 1, 'status': 'offline'})

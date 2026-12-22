@@ -43,7 +43,8 @@ class PrintLabelButton(PluginTemplateExtension):
         })
 
     def list_buttons(self):
-        model = self.context.get('model')
+        # NetBox documents "model", but passes the list's model as "object".
+        model = self.context.get('model') or self.context.get('object')
         request = self.context.get('request')
         if model is None or request is None:
             return ''

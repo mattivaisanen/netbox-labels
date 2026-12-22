@@ -1,6 +1,46 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.2.0 (2026-12-22)
+
+New:
+
+- Conditional separators between fields, `{asset_tag}[ | ]{serial}`,
+  printed only when both fields have a value.
+- `{primary_ip}` prints the address NetBox prefers, IPv4 or IPv6.
+- The editor says so when a field never prints because of its name.
+- Changes on the Settings page are in NetBox's change log.
+- `manage.py` commands warn about wrong values in `configuration.py`.
+- The editor's texts can be translated. No translations are included yet.
+
+Changed:
+
+- Fields of related objects, such as `{site.name}`, follow NetBox's view
+  permissions. **Labels can lose text:** a field prints empty for users who
+  may not view the related object. Grant them view permission to print it.
+- Wireless pre-shared keys never print. This also leaves out custom fields
+  with `psk`, `plaintext` or `digest` in their name.
+- The editor's live preview needs permission to add or change templates.
+- Custom fields print what NetBox shows: the label of a choice instead of
+  its stored value, and the name of an object instead of its ID.
+- Whole numbers print without decimals: rack position "12", not "12.0".
+- IP addresses print without the mask.
+- Logos sent to the REST API pass the same type and size checks as
+  uploaded files. Logos already stored are kept as they are.
+- Python 3.12 or later is required, as in NetBox 4.7.
+
+Fixed:
+
+- **Print labels** was missing above object lists.
+- Printing several hundred labels failed with "URI Too Long" on some web
+  servers. When more than 500 are picked, the print page now says that
+  only the first 500 are shown.
+- Browsers could keep using old scripts for a week after an upgrade.
+- The print page is faster with many labels, and the logo list and the
+  template editor no longer load every logo in full.
+- The Templates column of the logo list showed no number.
+- Malformed input gave a server error in a few places.
+
+## 0.1.0 (2026-12-16)
 
 First test build.
 
@@ -23,12 +63,3 @@ First test build.
   still gives only the labels, one per page.
 - Download SVG on the print page (one file, or a ZIP for several labels)
   and on the template page.
-- Conditional separators between fields, `{asset_tag}[ | ]{serial}`,
-  printed only when both fields have a value.
-- IP addresses on labels print without the mask.
-- Fields of related objects, such as `{site.name}`, follow NetBox's view
-  permissions. **Labels can lose text:** a field prints empty for users who
-  may not view the related object. Grant them view permission to print it.
-- Wireless pre-shared keys never print. This also leaves out custom fields
-  with `psk`, `plaintext` or `digest` in their name.
-- The editor's live preview needs permission to add or change templates.

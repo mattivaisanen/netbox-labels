@@ -14,6 +14,29 @@
   </ul>
 </div>
 <script>
+  // Longer addresses are refused by some web servers, so more rows are sent as a form.
+  var NBL_MAX_ADDRESS = 2000;
+
+  // Opens the print page in a new tab with the address's parameters as a POST.
+  function nblPost(address) {
+    var url = new URL(address, window.location.href);
+    var form = document.createElement('form');
+    form.method = 'post';
+    form.action = url.pathname;
+    form.target = '_blank';
+    url.searchParams.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    url.searchParams.forEach(function (value, name) {
+      var input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = name;
+      input.value = value;
+      form.appendChild(input);
+    });
+    document.body.appendChild(form);
+    form.submit();
+    form.remove();
+  }
+
   document.querySelectorAll('.nbl-print-selected').forEach(function (link) {
     link.addEventListener('click', function (event) {
       event.preventDefault();
@@ -26,9 +49,9 @@
         event.stopPropagation();
         return;
       }
-      var url = this.getAttribute('href');
-      ticked.forEach(function (box) { url += '&pk=' + encodeURIComponent(box.value); });
-      window.open(url, '_blank');
+      var pks = Array.prototype.map.call(ticked, function (box) { return box.value; });
+      var address = this.getAttribute('href') + '&pk=' + pks.join(',');
+      if (address.length <= NBL_MAX_ADDRESS) { window.open(address, '_blank'); } else { nblPost(address); }
     });
   });
 </script>

@@ -77,7 +77,8 @@ the object's values:
 | `{type}` | The object type, e.g. *Rack* |
 | `{id}` | The object's ID |
 | `{url}` | The link in the QR code |
-| `{cf.inventory_code}` | A custom field |
+| `{primary_ip}` | The primary address NetBox prefers, IPv4 or IPv6 |
+| `{cf.inventory_code}` | A custom field, as NetBox shows it |
 | `{tags}` | The object's tags |
 
 IP addresses print without their mask: `{primary_ip4}` gives "192.0.2.10"
@@ -85,7 +86,11 @@ rather than "192.0.2.10/24".
 
 Fields of related objects need permission to view those objects, and print
 empty without it. The same template can therefore print less for one user
-than for another. Fields named like passwords or keys never print.
+than for another.
+
+Fields never print when their name contains `password`, `secret`, `token`,
+`key`, `hash`, `psk`, `plaintext` or `digest`. That includes custom fields, such as
+`{cf.key_number}`. The editor says so under the text.
 
 **Insert field** lists the fields of the type being previewed.
 

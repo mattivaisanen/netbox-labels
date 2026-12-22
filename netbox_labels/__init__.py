@@ -14,7 +14,7 @@ class NetBoxLabelsConfig(PluginConfig):
         'Design label templates in a visual editor and print labels, with or without QR codes, '
         'for any NetBox object.'
     )
-    version = '0.1.0'
+    version = '0.2.0'
     author = 'Matti'
     base_url = 'labels'
     # The oldest NetBox release the tests run on.
@@ -44,6 +44,10 @@ class NetBoxLabelsConfig(PluginConfig):
 
     template_extensions = 'template_content.template_extensions'
     menu = 'navigation.menu'
+
+    def ready(self):
+        super().ready()
+        from . import checks  # noqa: F401  (registers the settings check)
 
 
 config = NetBoxLabelsConfig

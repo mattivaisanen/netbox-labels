@@ -39,17 +39,21 @@
 
 {# One tab per template for this object type, in the same markup as NetBox's object tabs. #}
 {% block tabs %}
-  <ul class="nav nav-tabs" role="tablist">
-    {% for item in templates %}
-      <li class="nav-item" role="presentation">
-        <a class="nav-link{% if item.pk == template.pk %} active{% endif %}"
-           href="?object_type={{ object_type_label }}{% for pk in pks %}&pk={{ pk }}{% endfor %}&template={{ item.pk }}&copies={{ copies }}"
-           {% if item.pk == template.pk %}aria-current="page"{% endif %}>
-          {{ item.name }}
-        </a>
-      </li>
-    {% endfor %}
-  </ul>
+  <form method="{{ request.method|lower }}" action="{% url 'plugins:netbox_labels:print' %}">
+    {% include 'netbox_labels/inc/print_selection.html' %}
+    <input type="hidden" name="copies" value="{{ copies }}">
+    <ul class="nav nav-tabs" role="tablist">
+      {% for item in templates %}
+        <li class="nav-item" role="presentation">
+          <button type="submit" name="template" value="{{ item.pk }}"
+                  class="nav-link{% if item.pk == template.pk %} active{% endif %}"
+                  {% if item.pk == template.pk %}aria-current="page"{% endif %}>
+            {{ item.name }}
+          </button>
+        </li>
+      {% endfor %}
+    </ul>
+  </form>
 {% endblock %}
 
 {% block content %}
@@ -59,15 +63,20 @@
   <style>@page { size: {{ template.width|floatformat:"-2" }}mm {{ template.height|floatformat:"-2" }}mm; margin: 0; }</style>
 {% endif %}
 
+{% if left_out %}
+  <div class="alert alert-warning d-print-none" role="alert">
+    {% blocktrans %}Only the first {{ max_labels }} labels are shown. Print the rest separately.{% endblocktrans %}
+  </div>
+{% endif %}
+
 <div class="row mb-3">
   <div class="col col-12">
     <div class="card">
       <h2 class="card-header d-print-none">
         {% trans "Labels" %}
         <div class="card-actions">
-          <form method="get" class="d-flex align-items-center gap-2">
-            <input type="hidden" name="object_type" value="{{ object_type_label }}">
-            {% for pk in pks %}<input type="hidden" name="pk" value="{{ pk }}">{% endfor %}
+          <form method="{{ request.method|lower }}" action="{% url 'plugins:netbox_labels:print' %}" class="d-flex align-items-center gap-2">
+            {% include 'netbox_labels/inc/print_selection.html' %}
             {% if template %}<input type="hidden" name="template" value="{{ template.pk }}">{% endif %}
             <label for="nbl-copies" class="small text-secondary fw-normal">{% trans "Copies of each" %}</label>
             <input type="number" id="nbl-copies" name="copies" min="1" max="50" value="{{ copies }}"

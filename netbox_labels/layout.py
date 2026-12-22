@@ -14,6 +14,8 @@ Font sizes are points, as in any word processor. clean() checks a layout
 from a form or the API and fills in missing keys, so the renderer
 (assets/label.js) can rely on every key being there.
 """
+import math
+
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext as _
 
@@ -72,13 +74,21 @@ def empty():
 def _number(value, name, low=None, high=None):
     try:
         number = round(float(value), 2)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
+        number = None
+    # The database cannot store "nan" and "inf", which float() accepts.
+    if number is None or not math.isfinite(number):
         raise ValidationError(_('"{name}" must be a number.').format(name=name))
     if low is not None:
         number = max(low, number)
     if high is not None:
         number = min(high, number)
     return number
+
+
+def _clean_text(value):
+    """`value` as text without null characters, which the database refuses."""
+    return str(value).replace('\x00', '')
 
 
 def clean(layout, width, height):
@@ -99,12 +109,12 @@ def clean(layout, width, height):
     width, height = float(width or 0), float(height or 0)
     cleaned, seen = [], set()
     for index, element in enumerate(elements, start=1):
-        if not isinstance(element, dict) or element.get('type') not in TYPES:
+        kind = element.get('type') if isinstance(element, dict) else None
+        if not isinstance(kind, str) or kind not in TYPES:
             raise ValidationError(_('Element {index} has an unknown type.').format(index=index))
-        kind = element['type']
 
         # A short unique id; the editor uses it to keep track of elements.
-        element_id = str(element.get('id') or f'e{index}')[:20]
+        element_id = _clean_text(element.get('id') or f'e{index}')[:20]
         while element_id in seen:
             element_id += 'x'
         seen.add(element_id)
@@ -130,7 +140,7 @@ def clean(layout, width, height):
             elif key in CHOICES:
                 value = value if value in CHOICES[key] else default
             else:
-                value = str(value)[:MAX_TEXT]
+                value = _clean_text(value)[:MAX_TEXT]
             item[key] = value
         if kind == 'text':
             item['size'] = min(max(item['size'], MIN_FONT), MAX_FONT)

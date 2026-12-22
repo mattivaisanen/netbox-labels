@@ -36,6 +36,8 @@ class LabelTemplateSerializer(NetBoxModelSerializer):
         # Store the layout as the model's clean() leaves it (defaults filled
         # in); NetBox runs clean() only on a copy of the instance.
         data = super().validate(data)
+        if self.nested:
+            return data  # An existing template, not data to store.
         if 'layout' in data:
             width = data.get('width', getattr(self.instance, 'width', None))
             height = data.get('height', getattr(self.instance, 'height', None))

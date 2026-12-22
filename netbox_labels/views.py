@@ -1,19 +1,20 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
-from django.http import Http404, JsonResponse
-from django.shortcuts import redirect, render
+from django.http import Http404, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.generic import View
 
 from core.models import ObjectType
-from dcim.filtersets import DeviceFilterSet
 from dcim.models import Device
 from netbox.views import generic
+from utilities.forms import restrict_form_fields
+from utilities.query import count_related
 from utilities.views import ConditionalLoginRequiredMixin, register_model_view
 
-from . import filtersets, forms, layout, placeholders, plugin_settings, tables
+from . import editor_text, filtersets, forms, layout, logos, placeholders, plugin_settings, tables
 from .models import LabelLogo, LabelTemplate, PluginSetting
 
 # Labels printed in one go at most; more would make a print page the
@@ -25,7 +26,10 @@ def object_type_from(value):
     """The ObjectType for "dcim.device", or Http404."""
     app_label, _dot, model = (value or '').lower().partition('.')
     object_type = ObjectType.objects.filter(app_label=app_label, model=model).first()
-    if object_type is None or object_type.model_class() is None:
+    model_class = object_type.model_class() if object_type else None
+    # Labels are for NetBox objects: those with a page and object permissions.
+    if model_class is None or not hasattr(model_class, 'get_absolute_url') \
+            or not hasattr(model_class._default_manager, 'restrict'):
         raise Http404(_('Unknown object type.'))
     return object_type
 
@@ -34,8 +38,7 @@ def viewable(request, model):
     """The objects of `model` the user may view."""
     if not request.user.has_perm(f'{model._meta.app_label}.view_{model._meta.model_name}'):
         raise PermissionDenied
-    queryset = model.objects.all()
-    return queryset.restrict(request.user, 'view') if hasattr(queryset, 'restrict') else queryset
+    return model._default_manager.restrict(request.user, 'view')
 
 
 def label_data(template, obj, request):
@@ -106,11 +109,10 @@ class LabelTemplateEditView(generic.ObjectEditView):
 
     def get_extra_context(self, request, instance):
         # Everything the editor needs, handed over as JSON (see editor.js).
-        logos = {str(logo.pk): logo.image for logo in LabelLogo.objects.restrict(request.user, 'view')}
         return {
             'editor_config': {
                 'initial': template_json(instance),
-                'logos': logos,
+                'initialLogo': str(instance.logo_id or ''),
                 'objectTypeLabels': {
                     str(object_type.pk): f'{object_type.app_label}.{object_type.model}'
                     for object_type in forms.public_object_types()
@@ -119,7 +121,10 @@ class LabelTemplateEditView(generic.ObjectEditView):
                 'urls': {
                     'preview': reverse('plugins:netbox_labels:preview_data'),
                     'objects': reverse('plugins:netbox_labels:object_search'),
+                    # The editor puts the ID of the picked logo in place of 0.
+                    'logo': reverse('plugins:netbox_labels:logo_image', args=[0]),
                 },
+                'strings': editor_text.strings(),
             },
         }
 
@@ -156,7 +161,7 @@ class LabelTemplateBulkDeleteView(generic.BulkDeleteView):
 
 @register_model_view(LabelLogo, 'list', path='', detail=False)
 class LabelLogoListView(generic.ObjectListView):
-    queryset = LabelLogo.objects.prefetch_related('tags')
+    queryset = LabelLogo.objects.annotate(template_count=count_related(LabelTemplate, 'logo')).prefetch_related('tags')
     filterset = filtersets.LabelLogoFilterSet
     filterset_form = forms.LabelLogoFilterForm
     table = tables.LabelLogoTable
@@ -181,7 +186,7 @@ class LabelLogoDeleteView(generic.ObjectDeleteView):
 
 @register_model_view(LabelLogo, 'bulk_edit', path='edit', detail=False)
 class LabelLogoBulkEditView(generic.BulkEditView):
-    queryset = LabelLogo.objects.all()
+    queryset = LabelLogo.objects.annotate(template_count=count_related(LabelTemplate, 'logo'))
     filterset = filtersets.LabelLogoFilterSet
     table = tables.LabelLogoTable
     form = forms.LabelLogoBulkEditForm
@@ -189,9 +194,25 @@ class LabelLogoBulkEditView(generic.BulkEditView):
 
 @register_model_view(LabelLogo, 'bulk_delete', path='delete', detail=False)
 class LabelLogoBulkDeleteView(generic.BulkDeleteView):
-    queryset = LabelLogo.objects.all()
+    queryset = LabelLogo.objects.annotate(template_count=count_related(LabelTemplate, 'logo'))
     filterset = filtersets.LabelLogoFilterSet
     table = tables.LabelLogoTable
+
+
+class LogoImageView(ConditionalLoginRequiredMixin, View):
+    """The image of a logo by itself, for the logo list and the editor."""
+
+    def get(self, request, pk):
+        logo = get_object_or_404(LabelLogo.objects.restrict(request.user, 'view'), pk=pk)
+        mime, content = logos.parse(logo.image)
+        if mime not in logos.TYPES:
+            raise Http404
+        return HttpResponse(content, content_type=mime, headers={
+            'Cache-Control': 'private, max-age=86400',
+            # An SVG file opened on its own is a document: keep it to drawing.
+            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+            'X-Content-Type-Options': 'nosniff',
+        })
 
 
 #
@@ -200,29 +221,65 @@ class LabelLogoBulkDeleteView(generic.BulkDeleteView):
 
 class PrintView(ConditionalLoginRequiredMixin, View):
     """
-    The print page: one label per printed page, sized to the template, for
-    each object picked (?object_type=dcim.device&pk=1&pk=2&template=3).
+    The print page: one label per printed page, sized to the template.
     Made for label printers; the browser's print dialog sends it.
+
+    The objects are given by ID (?object_type=dcim.device&pk=1&pk=2 or
+    pk=1,2) or, for devices, by Bulk Print's filters (&filter=1&site_id=3).
+    Also takes a POST with the same fields: a long list of IDs does not fit
+    in a web address.
     """
 
     def get(self, request):
-        object_type = object_type_from(request.GET.get('object_type'))
+        return self._page(request, request.GET)
+
+    def post(self, request):
+        return self._page(request, request.POST)
+
+    @staticmethod
+    def _picked(request, model, params):
+        """
+        The objects asked for, as (queryset, IDs in the order picked, the
+        parameters that pick them again). There is no order with filters.
+        """
+        objects = viewable(request, model)
+        if 'filter' in params and model is Device:
+            form = forms.BulkPrintForm(params, user=request.user)
+            restrict_form_fields(form, request.user)
+            filters = form.device_filters()
+            objects = form.devices(objects) if form.is_valid() else objects.none()
+            return objects, [], [('filter', '1'), *((name, v) for name, values in filters.lists() for v in values)]
+        # Repeated IDs would only count twice towards the limit.
+        pks = list(dict.fromkeys(
+            int(pk) for value in params.getlist('pk') for pk in value.split(',') if pk.isdecimal()
+        ))
+        return objects.filter(pk__in=pks), pks, [('pk', ','.join(map(str, pks)))]
+
+    def _page(self, request, params):
+        object_type = object_type_from(params.get('object_type'))
         model = object_type.model_class()
 
         templates = LabelTemplate.objects.restrict(request.user, 'view').filter(object_types=object_type)
         template = None
-        if request.GET.get('template', '').isdigit():
-            template = templates.filter(pk=request.GET['template']).select_related('logo').first()
+        if params.get('template', '').isdecimal():
+            template = templates.filter(pk=params['template']).select_related('logo').first()
         template = template or templates.select_related('logo').first()
 
-        pks = [pk for pk in request.GET.getlist('pk') if pk.isdigit()][:MAX_LABELS]
-        objects = list(viewable(request, model).filter(pk__in=pks)) if pks else []
-        # Keep the order the objects were picked in.
-        order = {int(pk): index for index, pk in enumerate(pks)}
-        objects.sort(key=lambda obj: order.get(obj.pk, 0))
+        queryset, pks, selection = self._picked(request, model, params)
+        if pks:
+            queryset = queryset.filter(pk__in=pks[:MAX_LABELS])
+        texts = layout.texts(template.layout) if template else []
+        # One more than fits, to know whether any were left out.
+        objects = placeholders.load(queryset[:MAX_LABELS + 1], texts, request)
+        left_out = len(pks) > MAX_LABELS or len(objects) > MAX_LABELS
+        objects = objects[:MAX_LABELS]
+        if pks:
+            # Keep the order the objects were picked in.
+            order = {pk: index for index, pk in enumerate(pks)}
+            objects.sort(key=lambda obj: order[obj.pk])
 
         try:
-            copies = min(max(int(request.GET.get('copies', 1)), 1), 50)
+            copies = min(max(int(params.get('copies', 1)), 1), 50)
         except ValueError:
             copies = 1
 
@@ -235,7 +292,9 @@ class PrintView(ConditionalLoginRequiredMixin, View):
             'template_data': template_json(template) if template else None,
             'labels': [label_data(template, obj, request) for obj in objects] if template else [],
             'objects': objects,
-            'pks': pks,
+            'selection': selection,
+            'left_out': left_out,
+            'max_labels': MAX_LABELS,
             'copies': copies,
             'return_url': objects[0].get_absolute_url() if len(objects) == 1 else '',
         })
@@ -251,20 +310,18 @@ class BulkPrintView(ConditionalLoginRequiredMixin, View):
     def get(self, request):
         viewable(request, Device)  # Only for users who may view devices.
         # The form submits with GET, so a filled-in page can be bookmarked.
-        if 'show' not in request.GET:
-            return render(request, self.template_name, {'form': forms.BulkPrintForm(user=request.user)})
-
-        form = forms.BulkPrintForm(request.GET, user=request.user)
+        form = forms.BulkPrintForm(request.GET if 'show' in request.GET else None, user=request.user)
+        restrict_form_fields(form, request.user)
         if form.is_valid():
-            devices = DeviceFilterSet(request.GET, viewable(request, Device)).qs
-            pks = list(devices.values_list('pk', flat=True)[:MAX_LABELS + 1])
-            if not pks:
+            count = form.devices(viewable(request, Device)).count()
+            if not count:
                 form.add_error(None, _('No devices match.'))
-            elif len(pks) > MAX_LABELS:
+            elif count > MAX_LABELS:
                 form.add_error(None, _('More than {max} devices match. Narrow the choice down.').format(max=MAX_LABELS))
             else:
-                device_type = ObjectType.objects.get_for_model(Device)
-                return redirect(print_url(device_type, pks, form.cleaned_data.get('template')))
+                # The filters rather than the devices, so the address stays short.
+                url = print_url(ObjectType.objects.get_for_model(Device), template=form.cleaned_data.get('template'))
+                return redirect(f'{url}&filter=1&{form.device_filters().urlencode()}')
         return render(request, self.template_name, {'form': form})
 
 
@@ -284,10 +341,11 @@ class PreviewDataView(ConditionalLoginRequiredMixin, View):
         model = object_type.model_class()
         objects = viewable(request, model)
         pk = request.GET.get('pk', '')
-        obj = objects.filter(pk=pk).first() if pk.isdigit() else objects.order_by('pk').first()
+        obj = objects.filter(pk=pk).first() if pk.isdecimal() else objects.order_by('pk').first()
         texts = request.GET.getlist('text')[:layout.MAX_ELEMENTS]
         data = {
             'suggestions': placeholders.suggestions(model),
+            'blocked': placeholders.blocked(texts),
             'object': None,
         }
         if obj is not None:
@@ -311,10 +369,10 @@ class ObjectSearchView(ConditionalLoginRequiredMixin, View):
         if query:
             names = [name for name in ('name', 'label', 'cid', 'address', 'prefix', 'serial', 'asset_tag')
                      if any(field.name == name for field in model._meta.get_fields())]
-            condition = Q(pk=query) if query.isdigit() else Q()
+            condition = Q(pk=query) if query.isdecimal() else Q()
             for name in names:
                 condition |= Q(**{f'{name}__icontains': query})
-            if not names and not query.isdigit():
+            if not names and not query.isdecimal():
                 return JsonResponse({'results': []})
             objects = objects.filter(condition)
         results = [{'id': obj.pk, 'display': str(obj)} for obj in objects.order_by('pk')[:20]]
@@ -377,7 +435,7 @@ class SettingsView(ConditionalLoginRequiredMixin, View):
         tab = self._tab(request)
         reset_key = request.POST.get('reset')
         if reset_key in plugin_settings.BY_KEY:
-            plugin_settings.reset(reset_key)
+            plugin_settings.reset(reset_key, user=request.user)
             messages.success(request, _('{setting} now follows configuration.py.').format(
                 setting=plugin_settings.BY_KEY[reset_key].label,
             ))

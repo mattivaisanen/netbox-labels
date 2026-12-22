@@ -7,7 +7,7 @@
 
    ```bash
    source /opt/netbox/venv/bin/activate
-   pip install git+https://github.com/mattivaisanen/netbox-labels.git
+   pip install git+https://github.com/mattivaisanen/netbox-labels.git@v0.2.0
    ```
 
    To keep it installed across NetBox upgrades, add the same line to
@@ -49,16 +49,22 @@ the container starts.
 |---|---|
 | `netbox_labels.view_labeltemplate` | Seeing templates and printing labels with them |
 | `netbox_labels.add_labeltemplate`, `change_labeltemplate` | Designing templates |
-| `netbox_labels.view_labellogo`, `add_labellogo` | Seeing and uploading logos |
+| `netbox_labels.delete_labeltemplate` | Deleting templates |
+| `netbox_labels.view_labellogo` | Seeing logos, and picking one for a template |
+| `netbox_labels.add_labellogo`, `change_labellogo` | Uploading and replacing logos |
+| `netbox_labels.delete_labellogo` | Deleting logos |
 
 Printing also needs view permission on the objects being labelled, and on
 the related objects their fields come from: `{site.name}` on a device label
 needs permission to view the site. Fields the user may not view print empty.
+A template's logo prints for everyone who may view the template.
+
+Only superusers can open **Labels → Settings**.
 
 ## Upgrading
 
 ```bash
-pip install --upgrade --force-reinstall --no-deps git+https://github.com/mattivaisanen/netbox-labels.git
+pip install --upgrade --force-reinstall --no-deps git+https://github.com/mattivaisanen/netbox-labels.git@v0.2.0
 cd /opt/netbox/netbox && python manage.py migrate netbox_labels
 ```
 
