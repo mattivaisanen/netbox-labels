@@ -36,6 +36,13 @@ def request_by(user):
     return request
 
 
+class StarterTemplateTests(TestCase):
+    def test_linked_on_a_new_netbox(self):
+        """The test database is a brand new NetBox: object types did not exist when the templates were made."""
+        types = LabelTemplate.objects.get(name='Square 1:1').object_types.values_list('model', flat=True)
+        self.assertEqual(set(types), {'device', 'rack', 'site', 'location', 'circuit'})
+
+
 class PlaceholderTests(TestCase):
     def setUp(self):
         self.device = make_device(serial='SN123', description='Core switch')

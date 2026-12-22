@@ -3,12 +3,16 @@ Starting label templates, one for each common shape. Change or delete them
 freely; they are only a starting point.
 
 Object types are linked where NetBox already has them. On a brand new
-NetBox (object types are created after all migrations) the templates start
-without object types: tick them on the template's edit page.
+NetBox they are created only after all migrations, so the missing ones are
+noted in MISSING_TYPES and linked then (see starter_types.py).
 """
 from decimal import Decimal
 
 from django.db import migrations
+
+
+#: {template pk: ['app_label.model', ...]} that this run of migrate could not link yet.
+MISSING_TYPES = {}
 
 
 def text(id, x, y, w, h, value, size, **extra):
@@ -83,6 +87,8 @@ def create(apps, schema_editor):
             object_type = ObjectType.objects.filter(app_label=app_label, model=model).first()
             if object_type is not None:
                 template.object_types.add(object_type)
+            else:
+                MISSING_TYPES.setdefault(template.pk, []).append(label)
 
 
 def remove(apps, schema_editor):
