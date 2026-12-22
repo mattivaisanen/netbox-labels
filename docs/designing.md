@@ -9,7 +9,7 @@ Templates are under **Labels → Label Templates**. Open one and press
 |---|---|
 | Name, Description | Shown in the print menus. |
 | Object types | What the template prints labels for. Objects of these types get the print buttons. |
-| Logo | The image the template's logo element shows. Upload logos under **Labels → Logos**. |
+| Logo | The image the template's logo element shows. Upload logos under **Labels → Label Logos**. |
 
 ## The editor
 

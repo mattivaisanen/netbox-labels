@@ -1,5 +1,5 @@
 """
-The Print label button on object pages, and Print labels above object
+The Print Label button on object pages, and Print Labels above object
 lists, for every object type some label template is for.
 """
 from django.contrib.contenttypes.models import ContentType

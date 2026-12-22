@@ -152,10 +152,16 @@ class PageTests(TestCase):
             with self.subTest(page=page):
                 self.assertEqual(self.client.get(page).status_code, 200)
 
+    def test_lists_have_no_buttons_without_a_page(self):
+        LabelLogo.objects.create(name='Mark', image='data:image/png;base64,')
+        for page in ('labeltemplate_list', 'labellogo_list'):
+            with self.subTest(page=page):
+                self.assertNotContains(self.client.get(url(page)), '="None"')
+
     def test_print_button_and_page(self):
         response = self.client.get(reverse('dcim:device', args=[self.device.pk]))
-        self.assertContains(response, 'Print label')
-        self.assertContains(self.client.get(reverse('dcim:device_list')), 'Print labels')
+        self.assertContains(response, 'Print Label')
+        self.assertContains(self.client.get(reverse('dcim:device_list')), 'Print Labels')
         response = self.client.get(url('print') + f'?object_type=dcim.device&pk={self.device.pk}')
         self.assertContains(response, '"{name}": "edge-1"')
         self.assertContains(response, 'Download SVG')

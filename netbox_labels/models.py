@@ -69,7 +69,7 @@ class LabelLogo(NetBoxModel):
 class LabelTemplate(NetBoxModel):
     name = models.CharField(verbose_name=_('name'), max_length=100, unique=True)
     description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
-    # The kinds of objects the template prints labels for. The Print label
+    # The kinds of objects the template prints labels for. The Print Label
     # button on an object's page offers the templates for its type.
     object_types = models.ManyToManyField(
         to='core.ObjectType', related_name='+', blank=True, verbose_name=_('object types'),

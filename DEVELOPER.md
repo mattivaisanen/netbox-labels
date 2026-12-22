@@ -28,7 +28,7 @@ drawn or what a layout may contain.
 | `layout.py` | The layout format: element types and their defaults, `clean()` (validation and defaults, used by the model and the API), helpers. |
 | `placeholders.py` | `{field}` resolution (fields and relations only, never methods, private or secret-looking names), view permission on related objects, the empty-text rule, the QR text and its shortening, field suggestions for the editor. |
 | `views.py` | Standard views, the print page, Bulk Print, the Settings page, and two JSON endpoints for the editor: preview data and object search. |
-| `template_content.py` | Print label (object pages) and Print labels (object lists). |
+| `template_content.py` | Print Label (object pages) and Print Labels (object lists). |
 | `assets.py` | Serves `assets/` without `collectstatic`. A fingerprint of the file in the address renews browser caches. |
 | `assets/label.js` | Label renderer: layout + data to SVG in millimetres. Text fitting measures with a canvas in the same font. |
 | `assets/download.js` | Download SVG: the rendered `<svg>` as a standalone file, or many in an uncompressed ZIP written in place (no library). |
@@ -47,6 +47,12 @@ See the docstring of `layout.py`. Rules worth knowing:
   through `clean()`.
 - `clean()` never rejects geometry: values are clamped, and elements
   entirely outside the label are dropped.
+
+## Colors
+
+Pages and the editor take their colors from NetBox's `--tblr-*` variables and
+classes, never from fixed values. Only the label itself is fixed: `label.js`
+draws it black on white, because that is what prints.
 
 ## Text fitting
 

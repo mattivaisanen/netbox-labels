@@ -107,7 +107,7 @@ SETTINGS = (
     ),
     Setting(
         'button_models', _('Print buttons on'),
-        _('Object types whose pages and lists get the Print label buttons, as app_label.model separated by '
+        _('Object types whose pages and lists get the Print Label buttons, as app_label.model separated by '
           'commas, such as dcim.device, dcim.rack. Empty: every type some template is for.'),
         KIND_MODELS,
     ),

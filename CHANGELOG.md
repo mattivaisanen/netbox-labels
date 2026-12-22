@@ -26,11 +26,14 @@ Changed:
 - IP addresses print without the mask.
 - Logos sent to the REST API pass the same type and size checks as
   uploaded files. Logos already stored are kept as they are.
+- Colors come from NetBox's theme, in light and dark mode. Printed labels
+  stay black on white.
+- Buttons and the **Label Logos** menu item are named like NetBox's own.
 - Python 3.12 or later is required, as in NetBox 4.7.
 
 Fixed:
 
-- **Print labels** was missing above object lists.
+- **Print Labels** was missing above object lists.
 - Printing several hundred labels failed with "URI Too Long" on some web
   servers. When more than 500 are picked, the print page now says that
   only the first 500 are shown.
@@ -38,6 +41,7 @@ Fixed:
 - The print page is faster with many labels, and the logo list and the
   template editor no longer load every logo in full.
 - The Templates column of the logo list showed no number.
+- The logo list had an Import button that led nowhere.
 - Malformed input gave a server error in a few places.
 
 ## 0.1.0 (2026-12-16)

@@ -30,7 +30,7 @@ menu = PluginMenu(
         (_('Setup'), (
             PluginMenuItem(
                 link='plugins:netbox_labels:labellogo_list',
-                link_text=_('Logos'),
+                link_text=_('Label Logos'),
                 permissions=['netbox_labels.view_labellogo'],
                 buttons=(
                     PluginMenuButton(

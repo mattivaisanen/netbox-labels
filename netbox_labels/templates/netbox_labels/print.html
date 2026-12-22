@@ -78,7 +78,7 @@
           <form method="{{ request.method|lower }}" action="{% url 'plugins:netbox_labels:print' %}" class="d-flex align-items-center gap-2">
             {% include 'netbox_labels/inc/print_selection.html' %}
             {% if template %}<input type="hidden" name="template" value="{{ template.pk }}">{% endif %}
-            <label for="nbl-copies" class="small text-secondary fw-normal">{% trans "Copies of each" %}</label>
+            <label for="nbl-copies" class="small text-secondary fw-normal">{% trans "Copies of Each" %}</label>
             <input type="number" id="nbl-copies" name="copies" min="1" max="50" value="{{ copies }}"
                    class="form-control form-control-sm" style="width: 5rem;" onchange="this.form.submit()">
           </form>

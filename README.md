@@ -24,7 +24,7 @@ page in NetBox when scanned.
   the trailing slash, so the code has fewer, larger dots and scans more
   easily from small labels.
 - **Logos** uploaded once (PNG, JPEG, WebP or SVG) and picked per template.
-- **Print label** on every object page and **Print labels** above every
+- **Print Label** on every object page and **Print Labels** above every
   object list, for the object types a template is for.
 - **Download SVG** of the labels, for printer software or a vector
   editor.

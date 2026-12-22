@@ -9,6 +9,7 @@ from django.views.generic import View
 
 from core.models import ObjectType
 from dcim.models import Device
+from netbox.object_actions import AddObject, BulkDelete, BulkEdit, BulkExport
 from netbox.views import generic
 from utilities.forms import restrict_form_fields
 from utilities.query import count_related
@@ -165,6 +166,8 @@ class LabelLogoListView(generic.ObjectListView):
     filterset = filtersets.LabelLogoFilterSet
     filterset_form = forms.LabelLogoFilterForm
     table = tables.LabelLogoTable
+    # Only the actions that have a page here.
+    actions = (AddObject, BulkExport, BulkEdit, BulkDelete)
 
 
 @register_model_view(LabelLogo)

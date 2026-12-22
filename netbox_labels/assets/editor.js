@@ -601,8 +601,7 @@
 
   Editor.prototype.renderRulers = function () {
     var s = this.scale(), ratio = window.devicePixelRatio || 1;
-    var dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
-    var color = dark ? '#8a94a6' : '#6c7a91';
+    var color = getComputedStyle(document.body).getPropertyValue('--tblr-secondary').trim();
     // Ticks every mm (every 5 mm when zoomed out), numbers every 10 mm.
     var draw = function (canvas, length, horizontal) {
       var size = 18, span = length * s + 1;

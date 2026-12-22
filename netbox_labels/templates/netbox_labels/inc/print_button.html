@@ -1,13 +1,13 @@
 {% load i18n %}
-{# Print label on an object's page: straight to the print page with one template, a menu with several. #}
+{# Print Label on an object's page: straight to the print page with one template, a menu with several. #}
 {% if choices|length == 1 %}
   <a href="{{ choices.0.1 }}" target="_blank" class="btn btn-outline-secondary" title="{% trans 'Print a label for this object' %}">
-    <i class="mdi mdi-label-outline" aria-hidden="true"></i> {% trans "Print label" %}
+    <i class="mdi mdi-label-outline" aria-hidden="true"></i> {% trans "Print Label" %}
   </a>
 {% else %}
   <div class="dropdown">
     <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-      <i class="mdi mdi-label-outline" aria-hidden="true"></i> {% trans "Print label" %}
+      <i class="mdi mdi-label-outline" aria-hidden="true"></i> {% trans "Print Label" %}
     </button>
     <ul class="dropdown-menu dropdown-menu-end">
       {% for template, url in choices %}

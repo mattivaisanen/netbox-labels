@@ -1,9 +1,9 @@
 {% load i18n %}
-{# Print labels above an object list: a label for each ticked row. #}
+{# Print Labels above an object list: a label for each ticked row. #}
 <div class="dropdown">
   <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
           title="{% trans 'Print a label for each selected row' %}">
-    <i class="mdi mdi-label-multiple-outline" aria-hidden="true"></i> {% trans "Print labels" %}
+    <i class="mdi mdi-label-multiple-outline" aria-hidden="true"></i> {% trans "Print Labels" %}
   </button>
   <ul class="dropdown-menu dropdown-menu-end">
     {% for template, url in choices %}
