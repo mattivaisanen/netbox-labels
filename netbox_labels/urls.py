@@ -9,6 +9,7 @@ urlpatterns = [
     path('templates/<int:pk>/', include(get_model_urls('netbox_labels', 'labeltemplate'))),
     path('logos/', include(get_model_urls('netbox_labels', 'labellogo', detail=False))),
     path('logos/<int:pk>/', include(get_model_urls('netbox_labels', 'labellogo'))),
+    path('logos/<int:pk>/image/', views.LogoImageView.as_view(), name='logo_image'),
 
     path('print/', views.PrintView.as_view(), name='print'),
     path('print/devices/', views.BulkPrintView.as_view(), name='bulk_print'),

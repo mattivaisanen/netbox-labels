@@ -48,6 +48,16 @@
 
   /* ---- Small helpers -------------------------------------------------- */
 
+  // Translations of the editor's texts, by their English text (editor_text.py).
+  var strings = {};
+
+  // The text in the user's language, with {name} replaced by values.name.
+  function t(text, values) {
+    return (strings[text] || text).replace(/\{(\w+)\}/g, function (all, name) {
+      return values && name in values ? values[name] : all;
+    });
+  }
+
   function h(tag, attrs, children) {
     var node = document.createElement(tag);
     // The editor's own controls sit inside NetBox's form but are not part of
@@ -89,6 +99,7 @@
   function Editor(root, config) {
     this.root = root;
     this.config = config;
+    strings = config.strings || {};
     this.form = {
       layout: document.getElementById('id_layout'),
       width: document.getElementById('id_width'),
@@ -123,7 +134,7 @@
     this.snap = true;
     this.showGrid = false;
     this.mode = 'preview';      // 'preview' (an object's data) or 'fields' (placeholders)
-    this.preview = {type: '', pk: '', data: null, suggestions: [], key: ''};
+    this.preview = {type: '', pk: '', data: null, suggestions: [], blocked: [], key: ''};
     this.logo = start.logo || null;
 
     this.build();
@@ -182,66 +193,66 @@
     RATIOS.forEach(function (ratio) {
       self.ratioButtons.appendChild(h('button', {
         type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-ratio': ratio[0] / ratio[1],
-        title: 'Make the label ' + ratio[0] + ':' + ratio[1] + ', keeping its width',
+        title: t('Make the label {ratio}, keeping its width', {ratio: ratio[0] + ':' + ratio[1]}),
         text: ratio[0] + ':' + ratio[1], onclick: function () { self.setRatio(ratio[0] / ratio[1]); }
       }));
     });
     this.widthInput = h('input', {type: 'number', class: 'form-control form-control-sm nbl-num', min: 5, max: 500,
-      step: 0.5, title: 'Label width (mm)', onchange: function () { self.setSize(Number(this.value), self.state.height); }});
+      step: 0.5, title: t('Label width (mm)'), onchange: function () { self.setSize(Number(this.value), self.state.height); }});
     this.heightInput = h('input', {type: 'number', class: 'form-control form-control-sm nbl-num', min: 5, max: 500,
-      step: 0.5, title: 'Label height (mm)', onchange: function () { self.setSize(self.state.width, Number(this.value)); }});
+      step: 0.5, title: t('Label height (mm)'), onchange: function () { self.setSize(self.state.width, Number(this.value)); }});
     this.marginInput = h('input', {type: 'number', class: 'form-control form-control-sm nbl-num', min: 0, max: 20,
-      step: 0.5, title: 'Margin (mm): the dashed line elements snap to', onchange: function () {
+      step: 0.5, title: t('Margin (mm): the dashed line elements snap to'), onchange: function () {
         self.remember(); self.state.margin = Math.max(0, Number(this.value) || 0); self.changed(true);
       }});
-    var stock = h('select', {class: 'form-select form-select-sm nbl-stock', title: 'Common label sizes', onchange: function () {
+    var stock = h('select', {class: 'form-select form-select-sm nbl-stock', title: t('Common label sizes'), onchange: function () {
       var picked = STOCK[Number(this.value)];
       if (picked) { self.setSize(picked[1], picked[2]); }
       this.value = '';
-    }}, [h('option', {value: '', text: 'Stock…'})].concat(STOCK.map(function (item, index) {
+    }}, [h('option', {value: '', text: t('Stock…')})].concat(STOCK.map(function (item, index) {
       return h('option', {value: index, text: item[0]});
     })));
 
     this.zoomLabel = h('span', {class: 'nbl-zoom-label'});
-    this.snapButton = button('mdi-magnet', 'Snap to edges, centres and other elements (hold Alt to turn off while dragging)',
+    this.snapButton = button('mdi-magnet', t('Snap to edges, centres and other elements (hold Alt to turn off while dragging)'),
       function () { self.snap = !self.snap; self.renderToolbarState(); }, 'nbl-toggle');
-    this.gridButton = button('mdi-grid', 'Show the 1 mm grid; snap to 0.5 mm',
+    this.gridButton = button('mdi-grid', t('Show the 1 mm grid; snap to 0.5 mm'),
       function () { self.showGrid = !self.showGrid; self.render(); }, 'nbl-toggle');
-    this.undoButton = button('mdi-undo', 'Undo (Ctrl+Z)', function () { self.undo(); });
-    this.redoButton = button('mdi-redo', 'Redo (Ctrl+Shift+Z)', function () { self.redo(); });
+    this.undoButton = button('mdi-undo', t('Undo (Ctrl+Z)'), function () { self.undo(); });
+    this.redoButton = button('mdi-redo', t('Redo (Ctrl+Shift+Z)'), function () { self.redo(); });
 
     var toolbar = h('div', {class: 'nbl-toolbar'}, [
       h('div', {class: 'nbl-group'}, [
-        h('span', {class: 'nbl-group-label', text: 'Add'}),
+        h('span', {class: 'nbl-group-label', text: t('Add')}),
         this.addButton('text'), this.addButton('qr'), this.addButton('logo'), this.addButton('line'), this.addButton('box')
       ]),
       h('div', {class: 'nbl-group'}, [
-        h('span', {class: 'nbl-group-label', text: 'Align'}),
-        button('mdi-format-horizontal-align-left', 'Align left edges', function () { self.align('left'); }),
-        button('mdi-format-horizontal-align-center', 'Align horizontal centres', function () { self.align('hcenter'); }),
-        button('mdi-format-horizontal-align-right', 'Align right edges', function () { self.align('right'); }),
-        button('mdi-format-vertical-align-top', 'Align top edges', function () { self.align('top'); }),
-        button('mdi-format-vertical-align-center', 'Align vertical centres', function () { self.align('vcenter'); }),
-        button('mdi-format-vertical-align-bottom', 'Align bottom edges', function () { self.align('bottom'); }),
-        button('mdi-distribute-horizontal-center', 'Space evenly across', function () { self.distribute('x'); }),
-        button('mdi-distribute-vertical-center', 'Space evenly down', function () { self.distribute('y'); }),
-        button('mdi-arrow-expand-horizontal', 'Make the same width', function () { self.sameSize('w'); }),
-        button('mdi-arrow-expand-vertical', 'Make the same height', function () { self.sameSize('h'); })
+        h('span', {class: 'nbl-group-label', text: t('Align')}),
+        button('mdi-format-horizontal-align-left', t('Align left edges'), function () { self.align('left'); }),
+        button('mdi-format-horizontal-align-center', t('Align horizontal centres'), function () { self.align('hcenter'); }),
+        button('mdi-format-horizontal-align-right', t('Align right edges'), function () { self.align('right'); }),
+        button('mdi-format-vertical-align-top', t('Align top edges'), function () { self.align('top'); }),
+        button('mdi-format-vertical-align-center', t('Align vertical centres'), function () { self.align('vcenter'); }),
+        button('mdi-format-vertical-align-bottom', t('Align bottom edges'), function () { self.align('bottom'); }),
+        button('mdi-distribute-horizontal-center', t('Space evenly across'), function () { self.distribute('x'); }),
+        button('mdi-distribute-vertical-center', t('Space evenly down'), function () { self.distribute('y'); }),
+        button('mdi-arrow-expand-horizontal', t('Make the same width'), function () { self.sameSize('w'); }),
+        button('mdi-arrow-expand-vertical', t('Make the same height'), function () { self.sameSize('h'); })
       ]),
       h('div', {class: 'nbl-group'}, [
-        h('span', {class: 'nbl-group-label', text: 'Label'}),
+        h('span', {class: 'nbl-group-label', text: t('Label')}),
         this.ratioButtons,
         this.widthInput, h('span', {class: 'nbl-times', text: '×'}), this.heightInput, h('span', {class: 'nbl-unit', text: 'mm'}),
-        button('mdi-phone-rotate-landscape', 'Swap width and height', function () { self.setSize(self.state.height, self.state.width); }),
+        button('mdi-phone-rotate-landscape', t('Swap width and height'), function () { self.setSize(self.state.height, self.state.width); }),
         stock,
-        h('span', {class: 'nbl-group-label ms-2', text: 'Margin'}), this.marginInput
+        h('span', {class: 'nbl-group-label ms-2', text: t('Margin')}), this.marginInput
       ]),
       h('div', {class: 'nbl-group ms-auto'}, [
         this.undoButton, this.redoButton, this.snapButton, this.gridButton,
-        button('mdi-magnify-minus-outline', 'Zoom out', function () { self.setZoom(self.scale() / MM / 1.25); }),
+        button('mdi-magnify-minus-outline', t('Zoom out'), function () { self.setZoom(self.scale() / MM / 1.25); }),
         this.zoomLabel,
-        button('mdi-magnify-plus-outline', 'Zoom in', function () { self.setZoom(self.scale() / MM * 1.25); }),
-        button('mdi-fit-to-screen-outline', 'Fit to window', function () { self.setZoom(null); })
+        button('mdi-magnify-plus-outline', t('Zoom in'), function () { self.setZoom(self.scale() / MM * 1.25); }),
+        button('mdi-fit-to-screen-outline', t('Fit to window'), function () { self.setZoom(null); })
       ])
     ]);
 
@@ -257,16 +268,16 @@
     this.sizeNote = h('div', {class: 'nbl-size-note'});
 
     // Preview bar under the canvas.
-    this.typeSelect = h('select', {class: 'form-select form-select-sm', title: 'Object type to preview with',
+    this.typeSelect = h('select', {class: 'form-select form-select-sm', title: t('Object type to preview with'),
       onchange: function () { self.preview.type = this.value; self.preview.pk = ''; self.fetchPreview(true); }});
-    this.objectSearch = h('input', {type: 'search', class: 'form-control form-control-sm', placeholder: 'Find an object to preview…',
+    this.objectSearch = h('input', {type: 'search', class: 'form-control form-control-sm', placeholder: t('Find an object to preview…'),
       oninput: function () { self.searchObjects(this.value); }, onfocus: function () { self.searchObjects(this.value); }});
     this.objectResults = h('div', {class: 'nbl-results dropdown-menu'});
     this.modeButtons = h('div', {class: 'btn-group', role: 'group'}, [
-      h('button', {type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-mode': 'preview', text: 'Preview',
-        title: 'Show the label filled in for an object', onclick: function () { self.mode = 'preview'; self.render(); }}),
-      h('button', {type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-mode': 'fields', text: 'Fields',
-        title: 'Show the {fields} as typed', onclick: function () { self.mode = 'fields'; self.render(); }})
+      h('button', {type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-mode': 'preview', text: t('Preview'),
+        title: t('Show the label filled in for an object'), onclick: function () { self.mode = 'preview'; self.render(); }}),
+      h('button', {type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-mode': 'fields', text: t('Fields'),
+        title: t('Show the {fields} as typed'), onclick: function () { self.mode = 'fields'; self.render(); }})
     ]);
     this.previewName = h('span', {class: 'nbl-preview-name text-secondary'});
     var previewBar = h('div', {class: 'nbl-previewbar'}, [
@@ -280,8 +291,8 @@
     this.props = h('div', {class: 'nbl-props'});
     this.layers = h('div', {class: 'list-group list-group-flush nbl-layers'});
     var side = h('div', {class: 'nbl-side'}, [
-      h('div', {class: 'card'}, [h('div', {class: 'card-header'}, [h('h3', {class: 'card-title', text: 'Properties'})]), this.props]),
-      h('div', {class: 'card mt-3'}, [h('div', {class: 'card-header'}, [h('h3', {class: 'card-title', text: 'Elements'})]), this.layers])
+      h('div', {class: 'card'}, [h('div', {class: 'card-header'}, [h('h3', {class: 'card-title', text: t('Properties')})]), this.props]),
+      h('div', {class: 'card mt-3'}, [h('div', {class: 'card-header'}, [h('h3', {class: 'card-title', text: t('Elements')})]), this.layers])
     ]);
 
     this.root.appendChild(toolbar);
@@ -301,8 +312,8 @@
 
   Editor.prototype.addButton = function (type) {
     var self = this;
-    return h('button', {type: 'button', class: 'btn btn-sm btn-ghost-secondary nbl-btn', title: 'Add ' + TYPE_NAMES[type].toLowerCase(),
-      onclick: function () { self.add(type); }}, [icon(TYPE_ICONS[type]), h('span', {class: 'nbl-btn-text', text: TYPE_NAMES[type]})]);
+    return h('button', {type: 'button', class: 'btn btn-sm btn-ghost-secondary nbl-btn', title: t('Add: {type}', {type: t(TYPE_NAMES[type])}),
+      onclick: function () { self.add(type); }}, [icon(TYPE_ICONS[type]), h('span', {class: 'nbl-btn-text', text: t(TYPE_NAMES[type])})]);
   };
 
   /* ---- Keeping the form in step --------------------------------------- */
@@ -313,11 +324,11 @@
     if (this.form.logo) {
       var update = function () {
         var value = self.form.logo.value;
-        self.logo = value ? (self.config.logos[value] || null) : null;
+        self.logo = self.logoImage(value);
         self.render();
       };
       this.form.logo.addEventListener('change', update);
-      if (this.form.logo.value) { this.logo = this.config.logos[this.form.logo.value] || this.logo; }
+      this.logo = this.logoImage(this.form.logo.value) || this.logo;
     }
     if (this.form.types) {
       this.form.types.addEventListener('change', function () { self.pickPreviewType(); });
@@ -330,6 +341,15 @@
         if (save) { save.click(); }
       }
     });
+  };
+
+  // The image of a logo by its ID: the template's own comes with the page,
+  // others are loaded when picked.
+  Editor.prototype.logoImage = function (id) {
+    if (!id) { return null; }
+    var initial = this.config.initial || {};
+    if (initial.logo && id === this.config.initialLogo) { return initial.logo; }
+    return this.config.urls.logo.replace('/0/', '/' + id + '/');
   };
 
   Editor.prototype.syncForm = function () {
@@ -562,7 +582,7 @@
     }
 
     this.sizeNote.textContent = r2(this.state.width) + ' × ' + r2(this.state.height) + ' mm' +
-      (this.ratioText() ? ' · ' + this.ratioText() : '') + ' · ' + this.state.elements.length + ' elements';
+      (this.ratioText() ? ' · ' + this.ratioText() : '') + ' · ' + t('{count} elements', {count: this.state.elements.length});
   };
 
   Editor.prototype.boxStyle = function (element, s) {
@@ -581,8 +601,7 @@
 
   Editor.prototype.renderRulers = function () {
     var s = this.scale(), ratio = window.devicePixelRatio || 1;
-    var dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
-    var color = dark ? '#8a94a6' : '#6c7a91';
+    var color = getComputedStyle(document.body).getPropertyValue('--tblr-secondary').trim();
     // Ticks every mm (every 5 mm when zoomed out), numbers every 10 mm.
     var draw = function (canvas, length, horizontal) {
       var size = 18, span = length * s + 1;
@@ -636,21 +655,21 @@
     var self = this;
     this.layers.innerHTML = '';
     if (!this.state.elements.length) {
-      this.layers.appendChild(h('div', {class: 'list-group-item text-secondary small', text: 'No elements yet. Add one from the toolbar.'}));
+      this.layers.appendChild(h('div', {class: 'list-group-item text-secondary small', text: t('No elements yet. Add one from the toolbar.')}));
       return;
     }
     // Topmost first, as in drawing programs.
     this.state.elements.slice().reverse().forEach(function (element) {
       var selected = self.selection.indexOf(element.id) !== -1;
-      var name = element.type === 'text' ? element.text.replace(/\n/g, ' ') : TYPE_NAMES[element.type];
+      var name = element.type === 'text' ? element.text.replace(/\n/g, ' ') : t(TYPE_NAMES[element.type]);
       self.layers.appendChild(h('div', {class: 'list-group-item list-group-item-action nbl-layer' + (selected ? ' active' : ''),
         onclick: function (event) { self.select(element.id, event.shiftKey); }}, [
         icon(TYPE_ICONS[element.type]),
-        h('span', {class: 'nbl-layer-name', text: name || '(empty)'}),
+        h('span', {class: 'nbl-layer-name', text: name || t('(empty)')}),
         h('span', {class: 'nbl-layer-actions'}, [
-          button('mdi-arrow-up', 'Bring forward', function (event) { event.stopPropagation(); self.reorder(element.id, 1); }),
-          button('mdi-arrow-down', 'Send backward', function (event) { event.stopPropagation(); self.reorder(element.id, -1); }),
-          button('mdi-trash-can-outline', 'Delete', function (event) {
+          button('mdi-arrow-up', t('Bring forward'), function (event) { event.stopPropagation(); self.reorder(element.id, 1); }),
+          button('mdi-arrow-down', t('Send backward'), function (event) { event.stopPropagation(); self.reorder(element.id, -1); }),
+          button('mdi-trash-can-outline', t('Delete'), function (event) {
             event.stopPropagation(); self.selection = [element.id]; self.remove();
           })
         ])
@@ -685,14 +704,15 @@
 
     if (!items.length) {
       this.props.appendChild(h('div', {class: 'text-secondary small'}, [
-        h('p', {text: 'Select an element to change it, or add one from the toolbar.'}),
-        h('p', {class: 'mb-0', text: 'Drag to move, drag a corner to resize. Elements snap to the label’s edges, its centre, the margin and each other; hold Alt to place freely. Shift+click selects several to align them.'})
+        h('p', {text: t('Select an element to change it, or add one from the toolbar.')}),
+        h('p', {class: 'mb-0', text: t('Drag to move, drag a corner to resize. Elements snap to the label’s edges, its centre, the margin and each other; hold Alt to place freely. Shift+click selects several to align them.')})
       ]));
       return;
     }
     if (items.length > 1) {
-      this.props.appendChild(h('p', {class: 'small text-secondary', text: items.length +
-        ' elements selected. Use Align in the toolbar to line them up, or the arrow keys to move them together.'}));
+      this.props.appendChild(h('p', {class: 'small text-secondary', text:
+        t('{count} elements selected. Use Align in the toolbar to line them up, or the arrow keys to move them together.',
+          {count: items.length})}));
       return;
     }
 
@@ -720,12 +740,12 @@
       self.propInputs[key] = input;
       return input;
     };
-    var title = h('div', {class: 'nbl-prop-title'}, [icon(TYPE_ICONS[element.type]), ' ' + TYPE_NAMES[element.type]]);
+    var title = h('div', {class: 'nbl-prop-title'}, [icon(TYPE_ICONS[element.type]), ' ' + t(TYPE_NAMES[element.type])]);
     this.props.appendChild(title);
     this.props.appendChild(h('div', {class: 'nbl-grid4'}, [
       row('X', numberInput('x')), row('Y', numberInput('y')),
-      row(element.type === 'qr' ? 'Size' : 'W', numberInput('w', 0.5, 0.1)),
-      element.type === 'qr' ? null : row('H', numberInput('h', 0.1, 0.1))
+      row(element.type === 'qr' ? t('Size') : t('W'), numberInput('w', 0.5, 0.1)),
+      element.type === 'qr' ? null : row(t('H'), numberInput('h', 0.1, 0.1))
     ]));
 
     if (element.type === 'text') {
@@ -733,7 +753,7 @@
       textarea.value = element.text;
       textarea.addEventListener('focus', function () { self.remember(); });
       textarea.addEventListener('input', setter('text', null, true));
-      var insert = h('select', {class: 'form-select form-select-sm', title: 'Insert a field at the cursor', onchange: function () {
+      var insert = h('select', {class: 'form-select form-select-sm', title: t('Insert a field at the cursor'), onchange: function () {
         if (!this.value) { return; }
         var token = '{' + this.value + '}';
         var at = textarea.selectionStart || textarea.value.length;
@@ -741,19 +761,22 @@
         textarea.dispatchEvent(new Event('input'));
         textarea.focus();
         this.value = '';
-      }}, [h('option', {value: '', text: 'Insert field…'})].concat(
+      }}, [h('option', {value: '', text: t('Insert field…')})].concat(
         (this.preview.suggestions.length ? this.preview.suggestions : ['name', 'description', 'object', 'type', 'url']).map(function (name) {
           return h('option', {value: name, text: '{' + name + '}'});
         })));
-      this.props.appendChild(row('Text', h('div', {}, [textarea, h('div', {class: 'mt-1'}, [insert])]), true));
+      this.blockedNote = h('p', {class: 'small text-warning mb-2'});
+      this.props.appendChild(row(t('Text'), h('div', {}, [textarea, h('div', {class: 'mt-1'}, [insert])]), true));
+      this.props.appendChild(this.blockedNote);
+      this.renderBlocked();
 
       var font = h('select', {class: 'form-select form-select-sm', onchange: setter('font')},
         [['sans', 'Sans'], ['condensed', 'Condensed'], ['serif', 'Serif'], ['mono', 'Monospace']].map(function (option) {
-          return h('option', {value: option[0], text: option[1], selected: element.font === option[0]});
+          return h('option', {value: option[0], text: t(option[1]), selected: element.font === option[0]});
         }));
       this.props.appendChild(h('div', {class: 'nbl-grid2'}, [
-        row('Font', font),
-        row(element.fit ? 'Max size (pt)' : 'Size (pt)', numberInput('size', 0.5, 2))
+        row(t('Font'), font),
+        row(element.fit ? t('Max size (pt)') : t('Size (pt)'), numberInput('size', 0.5, 2))
       ]));
 
       var toggle = function (key, iconName, titleText) {
@@ -766,18 +789,18 @@
         return h('button', {type: 'button', class: 'btn btn-sm btn-outline-secondary' + (element[key] === value ? ' active' : ''),
           title: titleText, onclick: function () { self.remember(); element[key] = value; self.changed(true); }}, [icon(iconName)]);
       };
-      this.props.appendChild(row('Style', h('div', {class: 'nbl-buttons'}, [
+      this.props.appendChild(row(t('Style'), h('div', {class: 'nbl-buttons'}, [
         h('div', {class: 'btn-group'}, [
-          toggle('bold', 'mdi-format-bold', 'Bold'), toggle('italic', 'mdi-format-italic', 'Italic'),
-          toggle('upper', 'mdi-format-letter-case-upper', 'Capitals'), toggle('invert', 'mdi-invert-colors', 'White on black')
+          toggle('bold', 'mdi-format-bold', t('Bold')), toggle('italic', 'mdi-format-italic', t('Italic')),
+          toggle('upper', 'mdi-format-letter-case-upper', t('Capitals')), toggle('invert', 'mdi-invert-colors', t('White on black'))
         ]),
         h('div', {class: 'btn-group'}, [
-          choice('align', 'left', 'mdi-format-align-left', 'Left'), choice('align', 'center', 'mdi-format-align-center', 'Centre'),
-          choice('align', 'right', 'mdi-format-align-right', 'Right')
+          choice('align', 'left', 'mdi-format-align-left', t('Left')), choice('align', 'center', 'mdi-format-align-center', t('Centre')),
+          choice('align', 'right', 'mdi-format-align-right', t('Right'))
         ]),
         h('div', {class: 'btn-group'}, [
-          choice('valign', 'top', 'mdi-format-align-top', 'Top'), choice('valign', 'middle', 'mdi-format-align-middle', 'Middle'),
-          choice('valign', 'bottom', 'mdi-format-align-bottom', 'Bottom')
+          choice('valign', 'top', 'mdi-format-align-top', t('Top')), choice('valign', 'middle', 'mdi-format-align-middle', t('Middle')),
+          choice('valign', 'bottom', 'mdi-format-align-bottom', t('Bottom'))
         ])
       ]), true));
 
@@ -791,47 +814,59 @@
         ]);
       };
       this.props.appendChild(h('div', {class: 'nbl-checks'}, [
-        check('fit', 'Shrink to fit', 'Make the text smaller until it fits the box'),
-        check('wrap', 'Wrap lines', 'Break long text over several lines')
+        check('fit', t('Shrink to fit'), t('Make the text smaller until it fits the box')),
+        check('wrap', t('Wrap lines'), t('Break long text over several lines'))
       ]));
       this.props.appendChild(h('p', {class: 'small text-secondary mt-2 mb-0', text:
-        'A text whose fields are all empty for an object is left off its label.'}));
+        t('A text whose fields are all empty for an object is left off its label.')}));
     }
 
     if (element.type === 'logo') {
       var place = function (key, options) {
         return h('select', {class: 'form-select form-select-sm', onchange: setter(key)}, options.map(function (option) {
-          return h('option', {value: option, text: option.charAt(0).toUpperCase() + option.slice(1), selected: element[key] === option});
+          return h('option', {value: option[0], text: t(option[1]), selected: element[key] === option[0]});
         }));
       };
       this.props.appendChild(h('div', {class: 'nbl-grid2'}, [
-        row('Horizontal', place('align', ['left', 'center', 'right'])),
-        row('Vertical', place('valign', ['top', 'middle', 'bottom']))
+        row(t('Horizontal'), place('align', [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']])),
+        row(t('Vertical'), place('valign', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']]))
       ]));
       this.props.appendChild(h('p', {class: 'small text-secondary mt-2 mb-0', text: this.logo
-        ? 'Prints the template’s logo, scaled to fit without stretching.'
-        : 'Pick a logo in the Logo field above. Without one, this element prints nothing.'}));
+        ? t('Prints the template’s logo, scaled to fit without stretching.')
+        : t('Pick a logo in the Logo field above. Without one, this element prints nothing.')}));
     }
 
     if (element.type === 'qr') {
       var shown = this.preview.data ? this.preview.data.qr : SAMPLE_QR;
       this.props.appendChild(h('p', {class: 'small text-secondary mt-2 mb-0'}, [
-        'Opens the object in NetBox: ', h('code', {text: shown}), '. Leave 1–2 mm of white around it for reliable scanning.'
+        t('Opens the object in NetBox:') + ' ', h('code', {text: shown}), h('br', {}),
+        t('Leave 1–2 mm of white around it for reliable scanning.')
       ]));
     }
 
     if (element.type === 'box') {
       this.props.appendChild(h('div', {class: 'nbl-grid2'}, [
-        row('Line (mm)', numberInput('stroke', 0.1, 0.1)), row('Corners (mm)', numberInput('radius', 0.5, 0))
+        row(t('Line (mm)'), numberInput('stroke', 0.1, 0.1)), row(t('Corners (mm)'), numberInput('radius', 0.5, 0))
       ]));
     }
 
     this.props.appendChild(h('div', {class: 'nbl-prop-actions'}, [
       h('button', {type: 'button', class: 'btn btn-sm btn-outline-secondary', onclick: function () { self.duplicate(); }},
-        [icon('mdi-content-copy'), ' Duplicate']),
+        [icon('mdi-content-copy'), ' ' + t('Duplicate')]),
       h('button', {type: 'button', class: 'btn btn-sm btn-outline-danger', onclick: function () { self.remove(); }},
-        [icon('mdi-trash-can-outline'), ' Delete'])
+        [icon('mdi-trash-can-outline'), ' ' + t('Delete')])
     ]));
+  };
+
+  // Says so when the selected text has a field that never prints because of its name.
+  Editor.prototype.renderBlocked = function () {
+    var element = this.selected()[0];
+    if (!this.blockedNote || !element || element.type !== 'text') { return; }
+    var names = this.preview.blocked.map(function (name) { return '{' + name + '}'; })
+      .filter(function (name) { return element.text.indexOf(name) !== -1; });
+    this.blockedNote.textContent = names.length
+      ? t('Never printed, because the name looks like a password or key: {fields}', {fields: names.join(', ')}) : '';
+    this.blockedNote.hidden = !names.length;
   };
 
   // During a drag only the numbers change; rebuilding the panel would lose focus.
@@ -1078,7 +1113,7 @@
         if (labels[option.value]) { picked.push({value: labels[option.value], text: option.textContent.trim()}); }
       });
     }
-    if (!picked.length) { picked.push({value: 'dcim.device', text: 'DCIM > Device'}); }
+    if (!picked.length) { picked.push({value: 'dcim.device', text: t('DCIM > Device')}); }
     var current = this.preview.type;
     this.typeSelect.innerHTML = '';
     var self = this;
@@ -1111,8 +1146,10 @@
           var hadSuggestions = self.preview.suggestions.length;
           self.preview.suggestions = result.suggestions || [];
           self.preview.data = result.object;
-          self.previewName.textContent = result.object ? 'Previewing ' + result.object.display
-            : 'No object of this type to preview with';
+          self.preview.blocked = result.blocked || [];
+          self.renderBlocked();
+          self.previewName.textContent = result.object
+            ? t('Previewing {object}', {object: result.object.display}) : t('No object of this type to preview with');
           self.renderLabel();
           if (!hadSuggestions) { self.renderProps(); }
         })
@@ -1140,7 +1177,7 @@
             }}));
           });
           if (!(result.results || []).length) {
-            self.objectResults.appendChild(h('span', {class: 'dropdown-item-text text-secondary', text: 'Nothing found'}));
+            self.objectResults.appendChild(h('span', {class: 'dropdown-item-text text-secondary', text: t('Nothing found')}));
           }
           self.objectResults.classList.add('show');
         });

@@ -30,10 +30,15 @@ class LabelTemplateTable(NetBoxTable):
 class LabelLogoTable(NetBoxTable):
     name = tables.Column(linkify=True)
     image = tables.TemplateColumn(
-        template_code='<img src="{{ record.image }}" alt="" style="max-height: 1.5rem; max-width: 6rem;">',
+        template_code=(
+            '<img src="{{ record.image_url }}" alt="" loading="lazy" style="max-height: 1.5rem; max-width: 6rem;">'
+        ),
         orderable=False, verbose_name=_('Image'),
     )
+    # Named after the relation, which saved table settings refer to; the number
+    # is annotated by the view's queryset.
     templates = columns.LinkedCountColumn(
+        accessor='template_count',
         viewname='plugins:netbox_labels:labeltemplate_list', url_params={'logo_id': 'pk'},
         verbose_name=_('Templates'),
     )

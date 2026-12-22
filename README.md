@@ -1,12 +1,13 @@
 # netbox-labels
 
 A NetBox plugin for making physical labels for the things NetBox keeps
-track of. You design a label once, as a template, and print it for any
-number of objects. Each label is filled in from the object's own data, and
-can carry a QR code that opens the object's page in NetBox when scanned.
+track of: equipment, racks, rooms, circuits and more. It is for anyone who
+sticks labels on what they document in NetBox. You design a label once, as
+a template, and print it for any number of objects. Each label is filled in
+from the object's own data, and can carry a QR code that opens the object's
+page in NetBox when scanned.
 
-Use it to label equipment, racks, rooms, circuits or anything else in
-NetBox, on a label printer or on sheets.
+![The label editor](docs/images/editor.png)
 
 ## What it does
 
@@ -19,11 +20,11 @@ NetBox, on a label printer or on sheets.
 - **Texts with fields** such as `{name}`, `{serial}` or `{site.name}`,
   filled in per object and shrunk to fit their box. A text whose fields are
   all empty is left off the label.
-- **Short QR codes**: the link is written without `https://`, `www.` and
-  the trailing slash, so the code has fewer, larger dots and scans more
-  easily from small labels.
+- **Short QR codes**: the link is written without `www.` and the trailing
+  slash, so the code has fewer, larger dots and scans more easily from small
+  labels. It can also leave out `https://`.
 - **Logos** uploaded once (PNG, JPEG, WebP or SVG) and picked per template.
-- **Print label** on every object page and **Print labels** above every
+- **Print Label** on every object page and **Print Labels** above every
   object list, for the object types a template is for.
 - **Download SVG** of the labels, for printer software or a vector
   editor.
@@ -34,7 +35,8 @@ NetBox, on a label printer or on sheets.
 
 ## Requirements
 
-- NetBox 4.7 or later.
+- NetBox 4.7 or later (tested on 4.7.0 and 4.7.7). On an older NetBox the
+  plugin is skipped with a warning and NetBox starts without it.
 - No other plugins or Python packages.
 
 ## Installation
@@ -42,7 +44,7 @@ NetBox, on a label printer or on sheets.
 Install into NetBox's Python environment:
 
 ```bash
-pip install git+https://github.com/mattivaisanen/netbox-labels.git
+pip install git+https://github.com/mattivaisanen/netbox-labels.git@v0.2.0
 ```
 
 Enable it in `configuration.py`, with NetBox's address for the QR codes:
@@ -66,9 +68,21 @@ The plugin starts with four example templates under **Labels → Label
 Templates**. Give users the `netbox_labels` permissions they need under
 **Admin → Permissions**.
 
+## Upgrading
+
+Install the new version the same way, run the `migrate` command again and
+restart NetBox. Read the [changelog](CHANGELOG.md) first: 0.2.0 changes what
+some fields print.
+
+## Uninstalling
+
+Templates, logos and saved settings are deleted by
+`python manage.py migrate netbox_labels zero`. See
+[Uninstalling](docs/installation.md#uninstalling) for all the steps.
+
 ## Documentation
 
-- [Installation, upgrading and uninstalling](docs/installation.md)
+- [Installation, permissions, upgrading and uninstalling](docs/installation.md)
 - [Designing labels](docs/designing.md)
 - [Printing](docs/printing.md)
 - [Configuration](docs/configuration.md)

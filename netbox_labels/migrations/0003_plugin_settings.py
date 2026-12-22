@@ -5,6 +5,14 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+def mark_new_install(apps, schema_editor):
+    """
+    Marks installs made with 0.2.0 or later, whose QR codes keep https://.
+    Older installs ran this migration before the mark was added to it.
+    """
+    apps.get_model("netbox_labels", "PluginSetting").objects.create(key="installed_since_0_2_0", value=True)
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -40,4 +48,5 @@ class Migration(migrations.Migration):
                 "ordering": ("key",),
             },
         ),
+        migrations.RunPython(mark_new_install, migrations.RunPython.noop),
     ]

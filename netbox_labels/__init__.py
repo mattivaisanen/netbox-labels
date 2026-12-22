@@ -14,7 +14,7 @@ class NetBoxLabelsConfig(PluginConfig):
         'Design label templates in a visual editor and print labels, with or without QR codes, '
         'for any NetBox object.'
     )
-    version = '0.1.0'
+    version = '0.2.0'
     author = 'Matti'
     base_url = 'labels'
     # The oldest NetBox release the tests run on.
@@ -26,9 +26,10 @@ class NetBoxLabelsConfig(PluginConfig):
         # opens the print page.
         'netbox_url': '',
         # Shorter QR codes. A shorter text gives a smaller QR code with
-        # bigger dots, which scans more reliably on a small label. Phone
-        # cameras still open "netbox.example.com/dcim/devices/7" as a link.
-        'qr_strip_scheme': True,         # drop https:// and http://
+        # bigger dots, which scans more reliably on a small label.
+        # Drop https:// and http://. None: only on installs from before
+        # 0.2.0, so that their labels keep the same codes.
+        'qr_strip_scheme': None,
         'qr_strip_www': True,            # drop a leading www.
         'qr_strip_trailing_slash': True,  # NetBox redirects /devices/7 to /devices/7/
         # QR error correction: L (7 %), M (15 %), Q (25 %) or H (30 %). L
@@ -44,6 +45,10 @@ class NetBoxLabelsConfig(PluginConfig):
 
     template_extensions = 'template_content.template_extensions'
     menu = 'navigation.menu'
+
+    def ready(self):
+        super().ready()
+        from . import checks  # noqa: F401  (registers the settings check)
 
 
 config = NetBoxLabelsConfig

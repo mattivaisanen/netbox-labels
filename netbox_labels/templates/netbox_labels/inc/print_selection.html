@@ -1,0 +1,4 @@
+{# What the print page shows, sent again when its template or copies change. #}
+{% if request.method == 'POST' %}{% csrf_token %}{% endif %}
+<input type="hidden" name="object_type" value="{{ object_type_label }}">
+{% for name, value in selection %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}

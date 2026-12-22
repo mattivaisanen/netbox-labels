@@ -1,8 +1,8 @@
 /* The visual label editor. Colours come from NetBox's theme (light and dark). */
 
 #nbl-editor {
-  --nbl-accent: #e8590c;          /* snap guides */
-  --nbl-select: var(--tblr-primary, #1f6feb);
+  --nbl-accent: var(--tblr-orange);  /* snap guides */
+  --nbl-select: var(--tblr-primary);
   outline: none;
 }
 /* NetBox keeps edit forms 800 px wide; the editor needs more room, so it
@@ -30,7 +30,7 @@
 .nbl-btn { padding: .2rem .4rem; }
 .nbl-btn .mdi { font-size: 1.1rem; line-height: 1; }
 .nbl-btn-text { margin-left: .25rem; }
-.nbl-btn.active, .nbl-toggle.active { background: var(--tblr-primary-lt, rgba(31,111,235,.12)); color: var(--nbl-select); }
+.nbl-btn.active, .nbl-toggle.active { background: var(--tblr-primary-lt); color: var(--nbl-select); }
 .nbl-num { width: 4.6rem; }
 .nbl-stock { width: 7.5rem; }
 .nbl-times, .nbl-unit { color: var(--tblr-secondary); font-size: .85rem; }
@@ -50,21 +50,21 @@
   border: 1px solid var(--tblr-border-color); border-top: 0;
   border-radius: 0 0 var(--tblr-border-radius) var(--tblr-border-radius);
   /* A subtle dot grid as the "desk" the label lies on. */
-  background-color: var(--tblr-bg-surface-secondary, #f1f3f5);
-  background-image: radial-gradient(rgba(127,127,127,.22) 1px, transparent 1px);
+  background-color: var(--tblr-bg-surface-secondary);
+  background-image: radial-gradient(color-mix(in srgb, var(--tblr-gray-500) 22%, transparent) 1px, transparent 1px);
   background-size: 16px 16px;
   user-select: none; touch-action: none;
 }
 .nbl-canvas-inner { position: relative; display: inline-block; margin: 0 auto; }
 .nbl-stage {
-  position: relative; background: #fff; cursor: default;
-  box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 8px 24px rgba(0,0,0,.12);
+  position: relative; background: var(--tblr-white); cursor: default;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--tblr-black) 12%, transparent), 0 8px 24px color-mix(in srgb, var(--tblr-black) 12%, transparent);
   border-radius: 2px;
 }
 .nbl-stage.nbl-grid {
   background-image:
-    linear-gradient(to right, rgba(31,111,235,.09) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(31,111,235,.09) 1px, transparent 1px);
+    linear-gradient(to right, color-mix(in srgb, var(--tblr-primary) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--tblr-primary) 9%, transparent) 1px, transparent 1px);
 }
 .nbl-svg, .nbl-overlay { position: absolute; inset: 0; }
 .nbl-svg svg { display: block; }
@@ -76,10 +76,10 @@
 
 /* Element boxes, handles and guides */
 .nbl-box { position: absolute; cursor: move; border: 1px solid transparent; }
-.nbl-box:hover { border-color: rgba(31,111,235,.45); }
-.nbl-box.selected { border: 1.5px solid var(--nbl-select); box-shadow: 0 0 0 3px rgba(31,111,235,.12); }
+.nbl-box:hover { border-color: color-mix(in srgb, var(--tblr-primary) 45%, transparent); }
+.nbl-box.selected { border: 1.5px solid var(--nbl-select); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tblr-primary) 12%, transparent); }
 .nbl-handle {
-  position: absolute; width: 9px; height: 9px; background: #fff;
+  position: absolute; width: 9px; height: 9px; background: var(--tblr-white);
   border: 1.5px solid var(--nbl-select); border-radius: 2px; margin: -5px 0 0 -5px;
 }
 .nbl-handle-nw { left: 0; top: 0; cursor: nwse-resize; }
@@ -92,17 +92,17 @@
 .nbl-handle-w  { left: 0; top: 50%; cursor: ew-resize; }
 .nbl-dims {
   position: absolute; left: 50%; top: 100%; transform: translate(-50%, 9px); white-space: nowrap;
-  font-size: .68rem; padding: 0 .35rem; border-radius: 3px; color: #fff; background: var(--nbl-select);
+  font-size: .68rem; padding: 0 .35rem; border-radius: 3px; color: var(--tblr-primary-fg); background: var(--nbl-select);
   pointer-events: none;
 }
-.nbl-margin { position: absolute; border: 1px dashed rgba(127,127,127,.45); pointer-events: none; }
+.nbl-margin { position: absolute; border: 1px dashed color-mix(in srgb, var(--tblr-gray-500) 45%, transparent); pointer-events: none; }
 .nbl-guide { position: absolute; pointer-events: none; background: var(--nbl-accent); z-index: 5; }
 .nbl-guide-x { top: -2000px; bottom: -2000px; width: 1px; margin-left: -.5px; }
 .nbl-guide-y { left: -2000px; right: -2000px; height: 1px; margin-top: -.5px; }
 .nbl-overlay { overflow: visible; }
 .nbl-stage { overflow: visible; }
 .nbl-canvas-inner { overflow: visible; }
-.nbl-marquee { position: absolute; border: 1px solid var(--nbl-select); background: rgba(31,111,235,.08); pointer-events: none; }
+.nbl-marquee { position: absolute; border: 1px solid var(--nbl-select); background: color-mix(in srgb, var(--tblr-primary) 8%, transparent); pointer-events: none; }
 
 .nbl-size-note { font-size: .8rem; color: var(--tblr-secondary); margin: .4rem .25rem 0; }
 
@@ -122,7 +122,7 @@
 .nbl-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-top: .6rem; }
 .nbl-buttons { display: flex; flex-wrap: wrap; gap: .35rem; }
 .nbl-buttons .btn { padding: .15rem .4rem; }
-.nbl-buttons .btn.active { background: var(--nbl-select); color: #fff; border-color: var(--nbl-select); }
+.nbl-buttons .btn.active { background: var(--nbl-select); color: var(--tblr-primary-fg); border-color: var(--nbl-select); }
 .nbl-checks { display: flex; gap: 1rem; margin-top: .6rem; }
 .nbl-prop-actions { display: flex; gap: .4rem; margin-top: .9rem; }
 
@@ -137,6 +137,6 @@
 
 /* Template page and print buttons: a label preview on a card */
 .nbl-preview-card { display: flex; justify-content: center; align-items: center; padding: 1.5rem; min-height: 8rem;
-  background-color: var(--tblr-bg-surface-secondary, #f1f3f5); }
-.nbl-preview-card svg { max-width: 100%; height: auto; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 6px 18px rgba(0,0,0,.1); }
-.nbl-thumb svg { width: 100%; height: auto; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+  background-color: var(--tblr-bg-surface-secondary); }
+.nbl-preview-card svg { max-width: 100%; height: auto; box-shadow: 0 1px 2px color-mix(in srgb, var(--tblr-black) 12%, transparent), 0 6px 18px color-mix(in srgb, var(--tblr-black) 10%, transparent); }
+.nbl-thumb svg { width: 100%; height: auto; box-shadow: 0 1px 3px color-mix(in srgb, var(--tblr-black) 18%, transparent); }

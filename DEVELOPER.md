@@ -6,8 +6,9 @@ drawn or what a layout may contain.
 ## Ground rules
 
 - **NetBox 4.7+ only**, through documented plugin extension points:
-  generic views, `register_model_view`, `PluginTemplateExtension`. No
-  monkey-patching.
+  generic views, `register_model_view`, `PluginTemplateExtension`. Nothing
+  in NetBox is patched. `labeltemplate_edit.html` repeats the layout of
+  NetBox's `htmx/form.html`: compare the two on each NetBox upgrade.
 - **No extra packages.** QR codes are drawn in the browser by the vendored
   `assets/qrcode.js`.
 - **One renderer.** `assets/label.js` draws every label: in the editor, on
@@ -19,12 +20,16 @@ drawn or what a layout may contain.
 | Module | Responsibility |
 |---|---|
 | `models.py` | `LabelTemplate` (size, object types, logo, layout), `LabelLogo` (image as a `data:` URI), and plain `PluginSetting`. |
-| `plugin_settings.py` | Settings superusers change on Labels → Settings, layered over `configuration.py`, read once per request. Same design as the calendar plugin's. |
+| `plugin_settings.py` | Settings superusers change on Labels → Settings, layered over `configuration.py`, read once per request. |
+| `checks.py` | Warns about wrong values in `configuration.py`. |
+| `changelog.py` | Writes Settings page changes to NetBox's change log; `PluginSetting` has no log of its own. |
+| `logos.py` | Accepted logo types and sizes, and reading `data:` URIs. Used by the form, the API and the image view. |
+| `editor_text.py` | The editor's texts, marked for translation. |
 | `layout.py` | The layout format: element types and their defaults, `clean()` (validation and defaults, used by the model and the API), helpers. |
 | `placeholders.py` | `{field}` resolution (fields and relations only, never methods, private or secret-looking names), view permission on related objects, the empty-text rule, the QR text and its shortening, field suggestions for the editor. |
 | `views.py` | Standard views, the print page, Bulk Print, the Settings page, and two JSON endpoints for the editor: preview data and object search. |
-| `template_content.py` | Print label (object pages) and Print labels (object lists). |
-| `assets.py` | Serves `assets/` without `collectstatic`. |
+| `template_content.py` | Print Label (object pages) and Print Labels (object lists). |
+| `assets.py` | Serves `assets/` without `collectstatic`. A fingerprint of the file in the address renews browser caches. |
 | `assets/label.js` | Label renderer: layout + data to SVG in millimetres. Text fitting measures with a canvas in the same font. |
 | `assets/download.js` | Download SVG: the rendered `<svg>` as a standalone file, or many in an uncompressed ZIP written in place (no library). |
 | `assets/editor.js` | The visual editor. Holds the layout in memory, writes it to the form's hidden fields on every change. |
@@ -43,6 +48,12 @@ See the docstring of `layout.py`. Rules worth knowing:
 - `clean()` never rejects geometry: values are clamped, and elements
   entirely outside the label are dropped.
 
+## Colors
+
+Pages and the editor take their colors from NetBox's `--tblr-*` variables and
+classes, never from fixed values. Only the label itself is fixed: `label.js`
+draws it black on white, because that is what prints.
+
 ## Text fitting
 
 `label.js` shrinks a text in quarter points from its size until every line
@@ -58,10 +69,27 @@ request's user may view; answers are remembered on the request, so a print
 job checks a shared site once. Tags and object types are always shown, as in
 NetBox. Without a request, related objects come out empty: always pass it.
 
+The template's logo is part of the template, so it is not checked again.
+
+## Large print jobs
+
+A web server may refuse addresses over about 4,000 characters, so the print
+page also takes its fields as a POST. The list button uses that for long
+selections, and Bulk Print passes its filters instead of IDs.
+`placeholders.load()` reads the related objects a template uses, and their
+permissions, in a fixed number of queries.
+
+## Editor texts
+
+`editor.js` looks up its texts with `t('English text')`. Add each new text
+to `editor_text.py` too; a test compares them.
+
 ## QR text
 
 `placeholders.qr_text()` is `netbox_url` (or the request's address) plus
-the object's `get_absolute_url()`, then `shorten()`. NetBox's
+the object's `get_absolute_url()`, then `shorten()`. New installs keep
+`https://`: migration 0003 leaves a mark on them (`NEW_INSTALL` in
+`plugin_settings.py`), which installs from before 0.2.0 do not have. NetBox's
 `CommonMiddleware` redirects a GET without the trailing slash, so it can be
 dropped.
 
@@ -72,5 +100,13 @@ cd /opt/netbox/netbox
 python manage.py test netbox_labels --keepdb
 ```
 
-The GitHub workflow runs them on pull requests against the oldest
-supported NetBox release only, to keep Actions minutes low.
+Pull requests run them on the newest supported NetBox. Before a release,
+run the workflow by hand from the Actions tab: that also tests the oldest.
+
+## Releasing
+
+1. Set the version in `pyproject.toml` and `netbox_labels/__init__.py`, and
+   date the changelog entry.
+2. After the merge, run the workflow by hand.
+3. Tag the merge commit `vX.Y.Z` and publish a GitHub release with the
+   changelog entry.

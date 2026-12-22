@@ -45,14 +45,31 @@ class LabelLogo(NetBoxModel):
 
     def clean(self):
         super().clean()
-        if not self.image.startswith('data:image/'):
+        # Only a new image is checked, so a logo stored under older rules can
+        # still get a new name or description.
+        if self.pk and LabelLogo.objects.filter(pk=self.pk, image=self.image).exists():
+            return
+        from . import logos  # reads the settings, which need this module
+
+        mime, content = logos.parse(self.image)
+        if mime is None:
             raise ValidationError({'image': _('The image must be a data:image/ URI.')})
+        try:
+            logos.check(mime, content)
+        except ValidationError as error:
+            raise ValidationError({'image': error.messages})
+
+    @property
+    def image_url(self):
+        """Address of the image itself. It changes when the logo does, so browsers can cache it."""
+        version = int(self.last_updated.timestamp()) if self.last_updated else 0
+        return reverse('plugins:netbox_labels:logo_image', args=[self.pk]) + f'?v={version}'
 
 
 class LabelTemplate(NetBoxModel):
     name = models.CharField(verbose_name=_('name'), max_length=100, unique=True)
     description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
-    # The kinds of objects the template prints labels for. The Print label
+    # The kinds of objects the template prints labels for. The Print Label
     # button on an object's page offers the templates for its type.
     object_types = models.ManyToManyField(
         to='core.ObjectType', related_name='+', blank=True, verbose_name=_('object types'),
@@ -125,3 +142,6 @@ class PluginSetting(models.Model):
 
     def __str__(self):
         return self.key
+
+    def get_absolute_url(self):
+        return reverse('plugins:netbox_labels:settings')

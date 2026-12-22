@@ -1,10 +1,10 @@
-import base64
-
 from django import forms
+from django.http import QueryDict
 from django.utils.translation import gettext_lazy as _
 
 from core.models import ObjectType
 from dcim.choices import DeviceStatusChoices
+from dcim.filtersets import DeviceFilterSet
 from dcim.models import Device, DeviceRole, DeviceType, Location, Rack, Site
 from extras.models import Tag
 from netbox.forms import NetBoxModelBulkEditForm, NetBoxModelFilterSetForm, NetBoxModelForm, NetBoxModelImportForm
@@ -21,18 +21,8 @@ from utilities.forms.fields import (
 )
 from utilities.forms.rendering import FieldSet
 
-from . import plugin_settings
+from . import logos, plugin_settings
 from .models import LabelLogo, LabelTemplate
-
-# Accepted logo files: extension -> MIME type, and how each file starts
-# (checked, so a renamed file of another kind is refused).
-LOGO_TYPES = {
-    'png': ('image/png', (b'\x89PNG',)),
-    'jpg': ('image/jpeg', (b'\xff\xd8\xff',)),
-    'jpeg': ('image/jpeg', (b'\xff\xd8\xff',)),
-    'webp': ('image/webp', (b'RIFF',)),
-    'svg': ('image/svg+xml', (b'<?xml', b'<svg', b'\xef\xbb\xbf<')),
-}
 
 
 def public_object_types():
@@ -125,21 +115,13 @@ class LabelLogoForm(NetBoxModelForm):
                 raise forms.ValidationError(_('Choose an image file.'))
             return None
 
-        limit = int(plugin_settings.get_setting('max_logo_kb')) * 1024
-        if upload.size > limit:
-            raise forms.ValidationError(_('The file is larger than {kb} kB.').format(kb=limit // 1024))
+        # Before reading it: a file far too large never gets into memory.
+        logos.check_size(upload.size)
         extension = upload.name.rsplit('.', 1)[-1].lower() if '.' in upload.name else ''
-        if extension not in LOGO_TYPES:
-            raise forms.ValidationError(_('Use a PNG, JPEG, WebP or SVG file.'))
-
-        mime, signatures = LOGO_TYPES[extension]
+        mime = logos.EXTENSIONS.get(extension)
         content = upload.read()
-        head = content[:200].lstrip()
-        if not any(head.startswith(signature) for signature in signatures) and not (
-            extension == 'svg' and b'<svg' in content[:2000]
-        ):
-            raise forms.ValidationError(_('The file is not a valid {kind} image.').format(kind=extension.upper()))
-        return f'data:{mime};base64,{base64.b64encode(content).decode()}'
+        logos.check(mime, content)
+        return logos.to_data_uri(mime, content)
 
     def save(self, *args, **kwargs):
         if self.cleaned_data.get('upload'):
@@ -217,6 +199,21 @@ class BulkPrintForm(forms.Form):
         if user is not None:
             templates = templates.restrict(user, 'view')
         self.fields['template'].queryset = templates
+
+    def device_filters(self):
+        """The filled in filters alone, as they go in a web address."""
+        filters = QueryDict(mutable=True)
+        for name in self.fields:
+            values = [value for value in self.data.getlist(name) if value]
+            if values and name != 'template':
+                filters.setlist(name, values)
+        return filters
+
+    def devices(self, queryset):
+        """The devices of `queryset` that match. For a valid form only."""
+        matching = DeviceFilterSet(self.device_filters(), queryset).qs
+        # A filter can find a device twice, such as through two of its tags.
+        return queryset.filter(pk__in=matching.order_by().values('pk'))
 
 
 #

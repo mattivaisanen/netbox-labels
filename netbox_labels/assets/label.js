@@ -198,12 +198,13 @@
   function placeholder(group, element, word) {
     el('rect', {
       x: element.x, y: element.y, width: element.w, height: element.h,
-      fill: 'rgba(0,0,0,0.04)', stroke: '#9aa0a6', 'stroke-width': 0.25, 'stroke-dasharray': '1 0.8'
+      style: 'fill: var(--tblr-gray-500); fill-opacity: 0.1; stroke: var(--tblr-gray-400)', 'stroke-width': 0.25, 'stroke-dasharray': '1 0.8'
     }, group);
     var size = Math.min(element.h * 0.4, element.w / word.length * 1.4, 6);
     var label = el('text', {
       x: element.x + element.w / 2, y: element.y + element.h / 2, 'text-anchor': 'middle',
-      'dominant-baseline': 'central', 'font-family': FONTS.sans, 'font-size': round(size), fill: '#80868b'
+      'dominant-baseline': 'central', 'font-family': FONTS.sans, 'font-size': round(size),
+      style: 'fill: var(--tblr-gray-500)'
     }, group);
     label.textContent = word;
   }
