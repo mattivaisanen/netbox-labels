@@ -11,7 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from core.models import ObjectChange, ObjectType
-from dcim.models import Device, DeviceRole, Interface, Site
+from dcim.models import Device, DeviceRole, Interface, Rack, Site
 from extras.models import CustomField, CustomFieldChoiceSet, Tag
 from ipam.models import IPAddress
 from users.models import User
@@ -210,6 +210,8 @@ class PageTests(TestCase):
             ('preview_data', {'object_type': 'dcim.device', 'pk': '9' * 30}),
             ('object_search', {'object_type': 'dcim.device', 'q': '²'}),
             ('bulk_print', {'show': 1, 'site_id': 'x'}),
+            ('bulk_print', {'show': 1, 'object_type': 'x'}),
+            ('bulk_print', {'object_type': 'dcim.rack', 'site_id': 'x'}),
         ]:
             with self.subTest(name=name, query=query):
                 self.assertEqual(self.client.get(url(name), query).status_code, 200)
@@ -326,3 +328,22 @@ class BulkPrintTests(TestCase):
     def test_no_match_stays_on_the_form(self):
         response = self.client.get(url('bulk_print'), {'show': 1, 'status': 'offline'})
         self.assertContains(response, 'No devices match the filters.')
+
+    def test_other_object_types(self):
+        site = self.router.site
+        racks = [Rack.objects.create(name=f'R{n}', site=site) for n in (1, 2)]
+        Rack.objects.create(name='R3', site=Site.objects.create(name='Site B', slug='site-b'))
+        response = self.client.get(url('bulk_print'), {'show': 1, 'object_type': 'dcim.rack', 'site_id': site.pk})
+        self.assertEqual(self.client.get(response.url).context['objects'], racks)
+        # No starter template is for cables: the page offers to add one.
+        cable = ObjectType.objects.get(app_label='dcim', model='cable')
+        add_url = f"{url('labeltemplate_add')}?object_types={cable.pk}"
+        self.assertContains(self.client.get(url('bulk_print'), {'object_type': 'dcim.cable'}), add_url)
+
+    def test_only_types_the_user_may_view(self):
+        user = make_user('viewer')
+        self.client.force_login(user)
+        self.assertEqual(self.client.get(url('bulk_print')).status_code, 403)
+        grant(user, Rack)
+        form = self.client.get(url('bulk_print')).context['form']
+        self.assertEqual([value for value, _label in form.fields['object_type'].choices], ['dcim.rack'])

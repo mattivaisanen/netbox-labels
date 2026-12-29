@@ -75,7 +75,9 @@ The template's logo is part of the template, so it is not checked again.
 
 A web server may refuse addresses over about 4,000 characters, so the print
 page also takes its fields as a POST. The list button uses that for long
-selections, and Bulk Print passes its filters instead of IDs.
+selections, and Bulk Print passes its filters instead of IDs. Those filters
+are fields of NetBox's own list page of the object type, found with
+`get_view(model, 'list')`; `forms.py` names the few that are shown.
 `placeholders.load()` reads the related objects a template uses, and their
 permissions, in a fixed number of queries.
 

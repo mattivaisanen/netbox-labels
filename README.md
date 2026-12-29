@@ -28,8 +28,8 @@ page in NetBox when scanned.
   object list, for the object types a template is for.
 - **Download SVG** of the labels, for printer software or a vector
   editor.
-- **Bulk Print**: labels for every device that matches, such as all
-  switches at one site.
+- **Bulk Print**: labels for every device, rack, cable or other object that
+  matches, such as all racks at one site.
 - Templates without a QR code, for plain text labels.
 - REST API for templates and logos.
 

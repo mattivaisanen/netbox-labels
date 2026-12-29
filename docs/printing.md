@@ -11,13 +11,19 @@ Above an object list, tick the rows, then pick a template under **Print
 Labels**. Up to 500 labels print in one go. With more rows ticked, the print
 page shows the first 500 and says so.
 
-## All devices of a kind
+## All objects that match
 
-**Labels → Bulk Print** prints a label for every device that matches a few
-choices, such as every switch at one site. Pick a site, location or rack,
-and a role, device type, status, tenant or tag, then press **Show Labels**.
-Empty fields don't filter. The print page opens with every matching device;
-up to 500 at a time.
+**Labels → Bulk Print** prints a label for every object that matches a few
+filters, such as every rack at one site.
+
+1. Select the **Object type**: devices, racks, cables, or any other type that
+   has a label template. The page then shows the filters for that type.
+2. Fill in the filters you need. Blank filters are ignored.
+3. Press **Show Labels**. The print page opens with every match, up to 500 at
+   a time.
+
+If the type has no label template yet, the page links to a new template with
+the object type already filled in.
 
 ## The print page
 

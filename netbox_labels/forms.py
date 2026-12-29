@@ -1,14 +1,16 @@
+from copy import deepcopy
+
 from django import forms
+from django.db.models import Q
 from django.http import QueryDict
+from django.urls import reverse
+from django.utils.html import format_html
+from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 
 from core.models import ObjectType
-from dcim.choices import DeviceStatusChoices
-from dcim.filtersets import DeviceFilterSet
-from dcim.models import Device, DeviceRole, DeviceType, Location, Rack, Site
 from extras.models import Tag
 from netbox.forms import NetBoxModelBulkEditForm, NetBoxModelFilterSetForm, NetBoxModelForm, NetBoxModelImportForm
-from tenancy.models import Tenant
 from utilities.forms.fields import (
     CommentField,
     ContentTypeMultipleChoiceField,
@@ -20,6 +22,8 @@ from utilities.forms.fields import (
     TagFilterField,
 )
 from utilities.forms.rendering import FieldSet
+from utilities.forms.widgets import HTMXSelect
+from utilities.views import get_view
 
 from . import logos, plugin_settings
 from .models import LabelLogo, LabelTemplate
@@ -157,62 +161,131 @@ class LabelLogoBulkEditForm(NetBoxModelBulkEditForm):
 # Bulk print
 #
 
+# Offered even without a label template, so that people see what is missing.
+COMMON_TYPES = ('dcim.cable', 'dcim.device', 'dcim.rack')
+
+# The filters Bulk Print shows, if NetBox's own list of the object type has
+# them. A few, to keep the page short: the lists offer every filter.
+LOCATION_FILTERS = ('site_id', 'location_id', 'rack_id', 'device_id')
+ATTRIBUTE_FILTERS = (
+    'provider_id', 'group_id', 'role_id', 'device_type_id', 'type_id', 'type', 'status', 'tenant_id', 'tag',
+)
+# These mean the same for every object type, so they are kept when the type
+# changes. A device role, for example, is not a rack role.
+SHARED_FILTERS = (*LOCATION_FILTERS, 'tenant_id', 'tag')
+
+
+def list_view(object_type):
+    """NetBox's list page of an object type, or None if it has none that can be filtered."""
+    model = object_type.model_class()
+    view = get_view(model, 'list') if model else None
+    if getattr(view, 'filterset', None) and getattr(view, 'filterset_form', None):
+        return view
+    return None
+
+
+def bulk_print_types(user):
+    """The object types `user` can select in Bulk Print, by name."""
+    templates = LabelTemplate.objects.restrict(user, 'view')
+    types = [
+        object_type for object_type in public_object_types()
+        .filter(Q(pk__in=templates.values('object_types')) | Q(app_label='dcim', model__in=[
+            label.split('.')[1] for label in COMMON_TYPES
+        ]))
+        if list_view(object_type) and user.has_perm(f'{object_type.app_label}.view_{object_type.model}')
+    ]
+    return sorted(types, key=lambda object_type: str(object_type.model_class()._meta.verbose_name).lower())
+
+
 class BulkPrintForm(forms.Form):
     """
-    Picks devices by where they are and what they are, such as every
-    switch at one site. The field names are the device list's filter
-    names, so the form's data goes straight into NetBox's DeviceFilterSet.
+    Selects objects of one type by a few filters, such as every switch at
+    one site. The filters are the fields of NetBox's own list of that type,
+    so the form's data goes straight into NetBox's filter set.
     """
-    site_id = DynamicModelMultipleChoiceField(queryset=Site.objects.all(), required=False, label=_('Site'))
-    location_id = DynamicModelMultipleChoiceField(
-        queryset=Location.objects.all(), required=False, label=_('Location'),
-        query_params={'site_id': '$site_id'},
-    )
-    rack_id = DynamicModelMultipleChoiceField(
-        queryset=Rack.objects.all(), required=False, label=_('Rack'),
-        query_params={'site_id': '$site_id', 'location_id': '$location_id'},
-    )
-    role_id = DynamicModelMultipleChoiceField(queryset=DeviceRole.objects.all(), required=False, label=_('Role'))
-    device_type_id = DynamicModelMultipleChoiceField(
-        queryset=DeviceType.objects.all(), required=False, label=_('Device type'),
-    )
-    status = forms.MultipleChoiceField(choices=DeviceStatusChoices, required=False, label=_('Status'))
-    tenant_id = DynamicModelMultipleChoiceField(queryset=Tenant.objects.all(), required=False, label=_('Tenant'))
-    tag = DynamicModelMultipleChoiceField(
-        queryset=Tag.objects.all(), to_field_name='slug', required=False, label=_('Tags'),
-    )
+    object_type = forms.ChoiceField(label=_('Object type'), widget=HTMXSelect())
     template = forms.ModelChoiceField(
         queryset=LabelTemplate.objects.none(), required=False, label=_('Label template'),
         empty_label=_('First template in the list'), help_text=_('You can also change the template on the print page.'),
     )
 
-    fieldsets = (
-        FieldSet('site_id', 'location_id', 'rack_id', name=_('Location')),
-        FieldSet('role_id', 'device_type_id', 'status', 'tenant_id', 'tag', name=_('Device')),
-        FieldSet('template', name=_('Label')),
-    )
-
-    def __init__(self, *args, user=None, **kwargs):
+    def __init__(self, *args, user, object_type, object_types=None, **kwargs):
         super().__init__(*args, **kwargs)
-        # Only the device templates the user may see.
-        templates = LabelTemplate.objects.filter(object_types=ObjectType.objects.get_for_model(Device))
-        if user is not None:
-            templates = templates.restrict(user, 'view')
-        self.fields['template'].queryset = templates
+        self.model = object_type.model_class()
+        self.list_view = list_view(object_type)
+        self.fields['object_type'].choices = [
+            (f'{item.app_label}.{item.model}', capfirst(item.model_class()._meta.verbose_name))
+            for item in object_types or [object_type]
+        ]
+        self.initial['object_type'] = f'{object_type.app_label}.{object_type.model}'
 
-    def device_filters(self):
+        # Only the templates the user may see.
+        templates = LabelTemplate.objects.restrict(user, 'view').filter(object_types=object_type)
+        self.fields['template'].queryset = templates
+        self.has_templates = templates.exists()
+        if not self.has_templates:
+            # Nothing to filter for: say what is missing instead.
+            del self.fields['template']
+            self.fields['object_type'].help_text = self._missing_template_text(user, object_type)
+            self.fieldsets = (FieldSet('object_type'),)
+            return
+
+        self._add_filters()
+        self.fieldsets = [
+            FieldSet('object_type'),
+            *(
+                FieldSet(*names, name=title) for title, names in (
+                    (_('Location'), self._present(LOCATION_FILTERS)),
+                    (_('Attributes'), self._present(ATTRIBUTE_FILTERS)),
+                ) if names
+            ),
+            FieldSet('template', name=_('Label')),
+        ]
+
+    def _present(self, names):
+        return [name for name in names if name in self.fields]
+
+    def _add_filters(self):
+        fields = self.list_view.filterset_form.base_fields
+        for name in (*LOCATION_FILTERS, *ATTRIBUTE_FILTERS):
+            if name == 'tag' and name in fields:
+                # NetBox's own tag filter also counts objects the user may not see.
+                self.fields[name] = DynamicModelMultipleChoiceField(
+                    queryset=Tag.objects.all(), to_field_name='slug', required=False, label=_('Tags'),
+                )
+            elif name in fields:
+                self.fields[name] = deepcopy(fields[name])
+
+    def missing_template_message(self):
+        return _('There is no label template for {objects} yet.').format(objects=self.model._meta.verbose_name_plural)
+
+    def _missing_template_text(self, user, object_type):
+        """What to do without a template, with a link for users who may add one."""
+        if not user.has_perm('netbox_labels.add_labeltemplate'):
+            return self.missing_template_message()
+        address = f"{reverse('plugins:netbox_labels:labeltemplate_add')}?object_types={object_type.pk}"
+        return format_html(
+            '{} <a href="{}">{}</a>', self.missing_template_message(), address, _('Add a label template'),
+        )
+
+    def clean(self):
+        if not self.has_templates:
+            raise forms.ValidationError(self.missing_template_message())
+        return super().clean()
+
+    def filters(self):
         """The filled in filters alone, as they go in a web address."""
         filters = QueryDict(mutable=True)
-        for name in self.fields:
+        for name in self._present((*LOCATION_FILTERS, *ATTRIBUTE_FILTERS)):
             values = [value for value in self.data.getlist(name) if value]
-            if values and name != 'template':
+            if values:
                 filters.setlist(name, values)
         return filters
 
-    def devices(self, queryset):
-        """The devices of `queryset` that match. For a valid form only."""
-        matching = DeviceFilterSet(self.device_filters(), queryset).qs
-        # A filter can find a device twice, such as through two of its tags.
+    def matching(self, queryset):
+        """The objects of `queryset` that match. For a valid form only."""
+        matching = self.list_view.filterset(self.filters(), queryset).qs
+        # A filter can find an object twice, such as through two of its tags.
         return queryset.filter(pk__in=matching.order_by().values('pk'))
 
 
