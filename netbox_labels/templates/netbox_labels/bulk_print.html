@@ -6,13 +6,13 @@
 {% block title %}{% trans "Bulk Print" %}{% endblock %}
 
 {% block subtitle %}
-  <div class="text-secondary">{% trans "Print a label for each device that matches the filters. Leave a field blank to ignore it." %}</div>
+  <div class="text-secondary">{% trans "Select an object type, then print a label for each object that matches the filters. Leave a field blank to ignore it." %}</div>
 {% endblock %}
 
 {% block tabs %}
   <ul class="nav nav-tabs">
     <li class="nav-item" role="presentation">
-      <span class="nav-link active" aria-current="page">{% trans "Devices" %}</span>
+      <span class="nav-link active" aria-current="page">{% trans "Filters" %}</span>
     </li>
   </ul>
 {% endblock %}
@@ -20,7 +20,8 @@
 {% block content %}
   <form method="get" class="object-edit object-edit--with-sticky-actions mt-5">
     {# NetBox shows the form's errors, such as "No devices match.", as a toast. #}
-    <div id="form_fields">
+    {# Selecting another object type loads its fields into this element. #}
+    <div id="form_fields" hx-disinherit="hx-select hx-swap">
       {% include 'htmx/form.html' %}
     </div>
 

@@ -4,6 +4,8 @@
 
 New:
 
+- Bulk Print has a choice of object type, such as racks and cables, with
+  filters for each type.
 - Conditional separators between fields, `{asset_tag}[ | ]{serial}`,
   printed only when both fields have a value.
 - `{primary_ip}` prints the address NetBox prefers, IPv4 or IPv6.
@@ -14,6 +16,8 @@ New:
 
 Changed:
 
+- The Bulk Print menu item requires permission to view label templates instead
+  of devices.
 - QR codes keep `https://` on new installs, so that every phone sees a link.
   Installs from before 0.2.0 print the same codes as today. Change it with
   `qr_strip_scheme` or on the Settings page.

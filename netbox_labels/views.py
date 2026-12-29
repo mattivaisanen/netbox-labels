@@ -8,10 +8,10 @@ from django.utils.translation import gettext as _
 from django.views.generic import View
 
 from core.models import ObjectType
-from dcim.models import Device
 from netbox.object_actions import AddObject, BulkDelete, BulkEdit, BulkExport
 from netbox.views import generic
 from utilities.forms import restrict_form_fields
+from utilities.htmx import htmx_partial
 from utilities.query import count_related
 from utilities.views import ConditionalLoginRequiredMixin, register_model_view
 
@@ -228,7 +228,7 @@ class PrintView(ConditionalLoginRequiredMixin, View):
     Made for label printers; the browser's print dialog sends it.
 
     The objects are given by ID (?object_type=dcim.device&pk=1&pk=2 or
-    pk=1,2) or, for devices, by Bulk Print's filters (&filter=1&site_id=3).
+    pk=1,2) or by Bulk Print's filters (&filter=1&site_id=3).
     Also takes a POST with the same fields: a long list of IDs does not fit
     in a web address.
     """
@@ -240,17 +240,17 @@ class PrintView(ConditionalLoginRequiredMixin, View):
         return self._page(request, request.POST)
 
     @staticmethod
-    def _picked(request, model, params):
+    def _picked(request, object_type, params):
         """
         The objects asked for, as (queryset, IDs in the order picked, the
         parameters that pick them again). There is no order with filters.
         """
-        objects = viewable(request, model)
-        if 'filter' in params and model is Device:
-            form = forms.BulkPrintForm(params, user=request.user)
+        objects = viewable(request, object_type.model_class())
+        if 'filter' in params and forms.list_view(object_type):
+            form = forms.BulkPrintForm(params, user=request.user, object_type=object_type)
             restrict_form_fields(form, request.user)
-            filters = form.device_filters()
-            objects = form.devices(objects) if form.is_valid() else objects.none()
+            filters = form.filters()
+            objects = form.matching(objects) if form.is_valid() else objects.none()
             return objects, [], [('filter', '1'), *((name, v) for name, values in filters.lists() for v in values)]
         # Repeated IDs would only count twice towards the limit.
         pks = list(dict.fromkeys(
@@ -268,7 +268,7 @@ class PrintView(ConditionalLoginRequiredMixin, View):
             template = templates.filter(pk=params['template']).select_related('logo').first()
         template = template or templates.select_related('logo').first()
 
-        queryset, pks, selection = self._picked(request, model, params)
+        queryset, pks, selection = self._picked(request, object_type, params)
         if pks:
             queryset = queryset.filter(pk__in=pks[:MAX_LABELS])
         texts = layout.texts(template.layout) if template else []
@@ -305,26 +305,49 @@ class PrintView(ConditionalLoginRequiredMixin, View):
 
 class BulkPrintView(ConditionalLoginRequiredMixin, View):
     """
-    Labels -> Bulk Print: pick devices with a few filters, such as every
-    switch at one site, and open the print page for all of them.
+    Labels -> Bulk Print: select an object type and a few filters, such as
+    every rack at one site, and open the print page for all that match.
     """
     template_name = 'netbox_labels/bulk_print.html'
 
+    @staticmethod
+    def _object_type(object_types, label):
+        """The type called `label`, else devices, else the first one."""
+        by_label = {f'{item.app_label}.{item.model}': item for item in object_types}
+        return by_label.get(label) or by_label.get('dcim.device') or object_types[0]
+
     def get(self, request):
-        viewable(request, Device)  # Only for users who may view devices.
+        object_types = forms.bulk_print_types(request.user)
+        if not object_types:
+            raise PermissionDenied
+        # Addresses from before there was a choice of type have none: devices.
+        params = request.GET.copy()
+        params.setdefault('object_type', 'dcim.device')
+        object_type = self._object_type(object_types, params['object_type'])
         # The form submits with GET, so a filled-in page can be bookmarked.
-        form = forms.BulkPrintForm(request.GET if 'show' in request.GET else None, user=request.user)
+        form = forms.BulkPrintForm(
+            params if 'show' in params else None, user=request.user,
+            object_type=object_type, object_types=object_types,
+            # After a change of type, keep the filters that fit every type.
+            initial={name: params.getlist(name) for name in forms.SHARED_FILTERS if name in params},
+        )
         restrict_form_fields(form, request.user)
+        if htmx_partial(request):
+            # Another type was selected: only the fields change.
+            return render(request, 'htmx/form.html', {'form': form})
         if form.is_valid():
-            count = form.devices(viewable(request, Device)).count()
+            count = form.matching(viewable(request, form.model)).count()
+            names = form.model._meta.verbose_name_plural
             if not count:
-                form.add_error(None, _('No devices match the filters.'))
+                form.add_error(None, _('No {objects} match the filters.').format(objects=names))
             elif count > MAX_LABELS:
-                form.add_error(None, _('More than {max} devices match. Add more filters.').format(max=MAX_LABELS))
+                form.add_error(None, _('More than {max} {objects} match. Add more filters.').format(
+                    max=MAX_LABELS, objects=names,
+                ))
             else:
-                # The filters rather than the devices, so the address stays short.
-                url = print_url(ObjectType.objects.get_for_model(Device), template=form.cleaned_data.get('template'))
-                return redirect(f'{url}&filter=1&{form.device_filters().urlencode()}')
+                # The filters rather than the objects, so the address stays short.
+                url = print_url(object_type, template=form.cleaned_data.get('template'))
+                return redirect(f'{url}&filter=1&{form.filters().urlencode()}')
         return render(request, self.template_name, {'form': form})
 
 

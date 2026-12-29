@@ -24,7 +24,8 @@ menu = PluginMenu(
             PluginMenuItem(
                 link='plugins:netbox_labels:bulk_print',
                 link_text=_('Bulk Print'),
-                permissions=['dcim.view_device'],
+                # Without a template to print with, the page is of no use.
+                permissions=['netbox_labels.view_labeltemplate'],
             ),
         )),
         (_('Setup'), (
